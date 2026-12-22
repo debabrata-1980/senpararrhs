@@ -305,8 +305,8 @@ export default function SportsFieldEntry({
               <Unlock className="w-4 h-4" />
               Unlock Form
             </button>
-            {onBack && (
-              <button
+            {!window.location.search.includes('field-entry=1') && (
+            <button
                 type="button"
                 onClick={onBack}
                 className="w-full text-xs text-slate-500 hover:text-slate-800 py-2 cursor-pointer"
@@ -315,8 +315,8 @@ export default function SportsFieldEntry({
               </button>
             )}
 
-            {onBack && (
-            <button
+            {!window.location.search.includes('field-entry=1') && (
+             <button
               type="button"
               onClick={() => {
                 const shareUrl = `${window.location.origin}/?field-entry=1`;
