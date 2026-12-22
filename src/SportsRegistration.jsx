@@ -1,0 +1,1003 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  collection,
+  doc,
+  addDoc,
+  deleteDoc,
+  onSnapshot,
+  setDoc,
+  getDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  Users,
+  Trophy,
+  Plus,
+  Trash2,
+  Printer,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Settings,
+  X,
+} from 'lucide-react';
+
+const DEFAULT_GROUPS = [
+  'Under-12 Boys (V)',
+  'Under-12 Girls (V)',
+  'Under-14 Boys (VI-VIII)',
+  'Under-14 Girls (VI-VIII)',
+  'Under-17 Boys (IX-X)',
+  'Under-17 Girls (IX-X)',
+  'Open / HS Boys (XI-XII)',
+  'Open / HS Girls (XI-XII)',
+  'Ex-Students (Boys)',
+  'Ex-Students (Girls)',
+];
+
+const DEFAULT_EVENTS = [
+  '100m Race',
+  '200m Race',
+  '400m Race',
+  'Long Jump',
+  'High Jump',
+  'Shot Put',
+  'Musical Chair',
+  'Slow Cycling',
+];
+
+const MAX_EVENTS_PER_STUDENT = 3;
+
+export default function SportsRegistration({
+  db,
+  appId,
+  students = [],
+  exStudents = [],
+  selectedSession,
+  onBack,
+  isTeacherMode = false,
+}) {
+  // Teacher PIN সুরক্ষা
+  const [pinVerified, setPinVerified] = useState(!isTeacherMode);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const TEACHER_PIN = '2026'; // এখানে আপনার পছন্দের পিন দিন
+
+  const [year, setYear] = useState(
+    selectedSession
+      ? String(selectedSession)
+      : new Date().getFullYear().toString()
+  );
+  const [studentType, setStudentType] = useState('current'); // 'current' | 'ex'
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedGroup, setSelectedGroup] = useState('');
+  const [selectedEvents, setSelectedEvents] = useState([]);
+  const [bibNo, setBibNo] = useState('');
+
+  // ডায়নামিক গ্রুপ ও ইভেন্ট লিস্ট
+  const [groups, setGroups] = useState(DEFAULT_GROUPS);
+  const [events, setEvents] = useState(DEFAULT_EVENTS);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [newGroupInput, setNewGroupInput] = useState('');
+  const [newEventInput, setNewEventInput] = useState('');
+
+  // রেজিস্টার্ড তালিকা ও ফিল্টার
+  const [registrations, setRegistrations] = useState([]);
+  const [filterGroup, setFilterGroup] = useState('ALL');
+  const [filterEvent, setFilterEvent] = useState('ALL');
+  const [saving, setSaving] = useState(false);
+  const [liveExStudents, setLiveExStudents] = useState([]);
+
+  // ১. ওপরের Session বদলালে নিচের year অটো-সিঙ্ক হবে
+  useEffect(() => {
+    if (selectedSession) {
+      setYear(String(selectedSession));
+    }
+  }, [selectedSession]);
+
+  // Firebase থেকে ডায়নামিক গ্রুপ ও ইভেন্ট লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+    const configRef = doc(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_config',
+      'lists'
+    );
+    getDoc(configRef)
+      .then((snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (Array.isArray(data.groups) && data.groups.length > 0)
+            setGroups(data.groups);
+          if (Array.isArray(data.events) && data.events.length > 0)
+            setEvents(data.events);
+        }
+      })
+      .catch((err) => console.error('Config load error:', err));
+  }, [db, appId]);
+
+  // Firebase থেকে রেজিস্ট্রেশন তালিকা লাইভ লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+    const colRef = collection(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_participants'
+    );
+    const unsub = onSnapshot(colRef, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setRegistrations(list);
+    });
+    return () => unsub();
+  }, [db, appId]);
+  // Firebase থেকে Ex-Students তালিকা লাইভ লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+    const exRef = collection(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'exStudents'
+    );
+    const unsub = onSnapshot(exRef, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setLiveExStudents(list);
+    });
+    return () => unsub();
+  }, [db, appId]);
+
+  const saveConfigLists = async (updatedGroups, updatedEvents) => {
+    setGroups(updatedGroups);
+    setEvents(updatedEvents);
+    try {
+      const configRef = doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_config',
+        'lists'
+      );
+      await setDoc(
+        configRef,
+        { groups: updatedGroups, events: updatedEvents },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error(err);
+      alert('সেটিংস সেভ করতে সমস্যা হয়েছে!');
+    }
+  };
+
+  const activeSourceList =
+    studentType === 'current'
+      ? students
+      : exStudents.length > 0
+      ? exStudents
+      : liveExStudents;
+
+  // ক্লাস / ব্যাচ লিস্ট
+  const classOptions = useMemo(() => {
+    const vals = activeSourceList
+      .map((s) =>
+        studentType === 'current'
+          ? s.class || s.studentClass
+          : s.passingYear || s.batch || 'Ex-Student'
+      )
+      .filter(Boolean);
+    return [...new Set(vals)].sort();
+  }, [activeSourceList, studentType]);
+
+  // ২. সেকশন লিস্ট (শুধু বর্তমান ছাত্রদের জন্য)
+  const sectionOptions = useMemo(() => {
+    if (studentType !== 'current') return [];
+    const vals = activeSourceList
+      .filter(
+        (s) =>
+          !selectedClass ||
+          String(s.class || s.studentClass) === String(selectedClass)
+      )
+      .map((s) => s.section || s.sec)
+      .filter(Boolean);
+    return [...new Set(vals)].sort();
+  }, [activeSourceList, selectedClass, studentType]);
+
+  // ক্লাস, সেকশন ও সার্চ অনুযায়ী ফিল্টার করা ছাত্র তালিকা
+  const filteredSourceStudents = useMemo(() => {
+    return activeSourceList.filter((s) => {
+      const cls =
+        studentType === 'current'
+          ? s.class || s.studentClass
+          : s.passingYear || s.batch || 'Ex-Student';
+      const sec = s.section || s.sec || '';
+      const matchClass =
+        !selectedClass || String(cls) === String(selectedClass);
+      const matchSection =
+        studentType !== 'current' ||
+        !selectedSection ||
+        String(sec).toLowerCase() === String(selectedSection).toLowerCase();
+      const nameStr = String(s.name || s.studentName || '').toLowerCase();
+      const rollStr = String(
+        s.roll || s.rollNo || s.rollNumber || ''
+      ).toLowerCase();
+      const q = searchTerm.toLowerCase().trim();
+      const matchSearch =
+        !q ||
+        nameStr.includes(q) ||
+        (/^\d+$/.test(q) ? rollStr === q : rollStr.includes(q));
+
+      return matchClass && matchSection && matchSearch;
+    });
+  }, [
+    activeSourceList,
+    selectedClass,
+    selectedSection,
+    searchTerm,
+    studentType,
+  ]);
+
+  // ওই ছাত্রটি ইতিমধ্যেই এই বছর কয়টি ইভেন্টে নাম দিয়েছে (সর্বোচ্চ ৩টি চেক)
+  const existingEventsForSelected = useMemo(() => {
+    if (!selectedStudent) return [];
+    const sId =
+      selectedStudent.id || `${selectedStudent.name}_${selectedStudent.roll}`;
+    return registrations
+      .filter((r) => String(r.year) === String(year) && r.studentRefId === sId)
+      .flatMap((r) =>
+        (Array.isArray(r.events) ? r.events : [r.event]).filter(Boolean)
+      );
+  }, [selectedStudent, registrations, year]);
+
+  const toggleEvent = (ev) => {
+    if (selectedEvents.includes(ev)) {
+      setSelectedEvents((prev) => prev.filter((item) => item !== ev));
+      return;
+    }
+    const totalCount = existingEventsForSelected.length + selectedEvents.length;
+    if (totalCount >= MAX_EVENTS_PER_STUDENT) {
+      alert(
+        `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
+      );
+      return;
+    }
+    setSelectedEvents((prev) => [...prev, ev]);
+  };
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    if (!selectedStudent)
+      return alert('অনুগ্রহ করে একজন ছাত্র/ছাত্রী নির্বাচন করুন।');
+    if (!selectedGroup) return alert('অনুগ্রহ করে গ্রুপ নির্বাচন করুন।');
+    if (selectedEvents.length === 0)
+      return alert('কমপক্ষে ১টি ইভেন্ট নির্বাচন করুন।');
+
+    const totalCount = existingEventsForSelected.length + selectedEvents.length;
+    if (totalCount > MAX_EVENTS_PER_STUDENT) {
+      return alert(
+        `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
+      );
+    }
+
+    setSaving(true);
+    try {
+      const sId =
+        selectedStudent.id ||
+        `${selectedStudent.name || selectedStudent.studentName}_${
+          selectedStudent.roll || ''
+        }`;
+      const colRef = collection(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_participants'
+      );
+      await addDoc(colRef, {
+        year: String(year),
+        studentRefId: sId,
+        studentType,
+        studentName: selectedStudent.name || selectedStudent.studentName || '',
+        studentClass:
+          studentType === 'current'
+            ? selectedStudent.class || selectedStudent.studentClass || ''
+            : `Ex (${
+                selectedStudent.passingYear || selectedStudent.batch || 'Alumni'
+              })`,
+        section:
+          studentType === 'current'
+            ? selectedStudent.section || selectedStudent.sec || ''
+            : '',
+        roll: selectedStudent.roll || '',
+        group: selectedGroup,
+        events: selectedEvents,
+        bibNo: bibNo.trim() || '',
+        createdAt: new Date().toISOString(),
+      });
+
+      setSelectedStudent(null);
+      setSelectedEvents([]);
+      setBibNo('');
+      setSearchTerm('');
+      alert('নাম সফলভাবে এন্ট্রি হয়েছে!');
+    } catch (err) {
+      console.error(err);
+      alert('সেভ করতে সমস্যা হয়েছে!');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteReg = async (item) => {
+    if (!window.confirm(`"${item.studentName}"-এর এন্ট্রিটি ডিলিট করতে চান?`))
+      return;
+    try {
+      await deleteDoc(
+        doc(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'sports_participants',
+          item.id
+        )
+      );
+    } catch (err) {
+      console.error(err);
+      alert('ডিলিট করতে সমস্যা হয়েছে!');
+    }
+  };
+
+  const displayList = useMemo(() => {
+    return registrations
+      .filter((r) => String(r.year) === String(year))
+      .filter((r) => filterGroup === 'ALL' || r.group === filterGroup)
+      .filter((r) => {
+        if (filterEvent === 'ALL') return true;
+        const evList = Array.isArray(r.events) ? r.events : [];
+        return evList.includes(filterEvent);
+      })
+      .sort((a, b) => {
+        if (a.group !== b.group)
+          return (a.group || '').localeCompare(b.group || '');
+        return (a.studentName || '').localeCompare(b.studentName || '');
+      });
+  }, [registrations, year, filterGroup, filterEvent]);
+  if (isTeacherMode && !pinVerified) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 max-w-sm w-full p-6 text-center">
+          <div className="w-12 h-12 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-3 font-bold text-xl">
+            🔒
+          </div>
+          <h2 className="text-lg font-bold text-slate-800">
+            Teacher Sports Registration
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
+            ক্লাসে ছাত্র-ছাত্রীদের নাম এন্ট্রি করতে পিন নম্বর দিন
+          </p>
+          <input
+            type="password"
+            inputMode="numeric"
+            placeholder="Enter Teacher PIN"
+            value={pinInput}
+            onChange={(e) => {
+              setPinInput(e.target.value);
+              setPinError('');
+            }}
+            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-center text-lg tracking-widest outline-none focus:ring-2 focus:ring-orange-500 mb-3"
+          />
+          {pinError && <p className="text-xs text-red-600 mb-3">{pinError}</p>}
+          <button
+            type="button"
+            onClick={() => {
+              if (pinInput.trim() === TEACHER_PIN) {
+                setPinVerified(true);
+              } else {
+                setPinError('ভুল পিন নম্বর! আবার চেষ্টা করুন।');
+              }
+            }}
+            className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl text-sm cursor-pointer"
+          >
+            প্রবেশ করুন (Enter)
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen">
+      {/* হেডার ব্যানার */}
+      <div className="print:hidden bg-orange-600 text-white rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              ← Back
+            </button>
+          )}
+          <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center">
+            <Users className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="font-bold text-base sm:text-lg leading-tight tracking-wide">
+              Sports Registration & Call-Sheet
+            </h1>
+            <p className="text-xs text-orange-100">
+              বর্তমান ও প্রাক্তন ছাত্র (সর্বোচ্চ ৩টি ইভেন্ট) • সেশন: {year}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowConfigModal(true)}
+          className="flex items-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl text-xs font-semibold cursor-pointer"
+        >
+          <Settings className="w-4 h-4" />
+          Manage Groups / Events
+        </button>
+        {!isTeacherMode && (
+          <button
+            type="button"
+            onClick={() => {
+              const shareUrl = `${window.location.origin}/?mode=sports_reg`;
+              const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Registration Link:\n${shareUrl}\nPIN: ${TEACHER_PIN}`;
+              window.open(
+                `https://wa.me/?text=${encodeURIComponent(msg)}`,
+                '_blank'
+              );
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+          >
+            Share on WhatsApp
+          </button>
+        )}
+      </div>
+
+      {/* ১. নাম এন্ট্রি ফর্ম */}
+      <form
+        onSubmit={handleRegister}
+        className="print:hidden bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 mb-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+          <h2 className="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
+            <Trophy className="w-4 h-4 text-orange-600" />
+            ১. অংশগ্রহণকারীর নাম এন্ট্রি
+          </h2>
+          <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setStudentType('current');
+                setSelectedStudent(null);
+                setSelectedClass('');
+                setSelectedSection('');
+                setSelectedEvents([]);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                studentType === 'current'
+                  ? 'bg-orange-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Current Student
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStudentType('ex');
+                setSelectedStudent(null);
+                setSelectedClass('');
+                setSelectedSection('');
+                setSelectedEvents([]);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                studentType === 'ex'
+                  ? 'bg-orange-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Ex-Student
+            </button>
+          </div>
+        </div>
+
+        {/* বছর, ক্লাস, সেকশন এবং সার্চ */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              সাল (Year)
+            </label>
+            <input
+              type="text"
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              {studentType === 'current'
+                ? 'শ্রেণি (Class)'
+                : 'পাসের সাল / ব্যাচ'}
+            </label>
+            <select
+              value={selectedClass}
+              onChange={(e) => {
+                setSelectedClass(e.target.value);
+                setSelectedSection('');
+              }}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+            >
+              <option value="">-- সব দেখান --</option>
+              {classOptions.map((cls) => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
+            </select>
+          </div>
+          {studentType === 'current' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                সেকশন (Section)
+              </label>
+              <select
+                value={selectedSection}
+                onChange={(e) => setSelectedSection(e.target.value)}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+              >
+                <option value="">-- সব সেকশন --</option>
+                {sectionOptions.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              নাম বা রোল দিয়ে খুঁজুন
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Search student..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ছাত্র নির্বাচন ড্রপডাউন */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">
+            ছাত্র/ছাত্রী নির্বাচন করুন ({filteredSourceStudents.length} জন পাওয়া
+            গেছে)
+          </label>
+          <select
+            value={
+              selectedStudent
+                ? filteredSourceStudents.indexOf(selectedStudent)
+                : ''
+            }
+            onChange={(e) => {
+              const idx = e.target.value;
+              setSelectedStudent(
+                idx !== '' ? filteredSourceStudents[Number(idx)] : null
+              );
+              setSelectedEvents([]);
+            }}
+            className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+          >
+            <option value="">-- তালিকা থেকে নির্বাচন করুন --</option>
+            {filteredSourceStudents.map((s, idx) => (
+              <option key={s.id || idx} value={idx}>
+                {s.name || s.studentName} |{' '}
+                {studentType === 'current'
+                  ? `Class: ${s.class || s.studentClass || '-'}${
+                      s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
+                    }, Roll: ${s.roll || s.rollNo || s.rollNumber || '-'}`
+                  : `Batch: ${s.passingYear || s.batch || 'Ex-Student'}`}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* আগের এন্ট্রি সতর্কতা */}
+        {selectedStudent && existingEventsForSelected.length > 0 && (
+          <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-xl text-xs">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              এই ছাত্র/ছাত্রী ইতিমধ্যেই{' '}
+              <strong>{existingEventsForSelected.length}টি</strong> ইভেন্টে নাম
+              দিয়েছে ({existingEventsForSelected.join(', ')})। আর সর্বোচ্চ{' '}
+              <strong>
+                {Math.max(
+                  0,
+                  MAX_EVENTS_PER_STUDENT - existingEventsForSelected.length
+                )}
+                টি
+              </strong>{' '}
+              ইভেন্ট নির্বাচন করা যাবে।
+            </div>
+          </div>
+        )}
+
+        {/* গ্রুপ এবং বিব নম্বর */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              গ্রুপ / বিভাগ (Group)
+            </label>
+            <select
+              value={selectedGroup}
+              onChange={(e) => setSelectedGroup(e.target.value)}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+            >
+              <option value="">-- গ্রুপ নির্বাচন করুন --</option>
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              চেস্ট / বিব নম্বর (ঐচ্ছিক)
+            </label>
+            <input
+              type="text"
+              placeholder="যেমন: 101"
+              value={bibNo}
+              onChange={(e) => setBibNo(e.target.value)}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+            />
+          </div>
+        </div>
+
+        {/* ইভেন্ট চেকবক্স */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-2">
+            ইভেন্ট নির্বাচন করুন (নির্বাচিত:{' '}
+            {existingEventsForSelected.length + selectedEvents.length} /{' '}
+            {MAX_EVENTS_PER_STUDENT})
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            {events.map((ev) => {
+              const alreadyRegistered = existingEventsForSelected.includes(ev);
+              const isChecked = selectedEvents.includes(ev);
+              const limitReached =
+                !isChecked &&
+                existingEventsForSelected.length + selectedEvents.length >=
+                  MAX_EVENTS_PER_STUDENT;
+              return (
+                <label
+                  key={ev}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+                    alreadyRegistered
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-700 cursor-not-allowed'
+                      : isChecked
+                      ? 'bg-orange-50 border-orange-500 text-orange-800 cursor-pointer'
+                      : limitReached
+                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={alreadyRegistered || limitReached}
+                    checked={alreadyRegistered || isChecked}
+                    onChange={() => toggleEvent(ev)}
+                    className="accent-orange-600"
+                  />
+                  <span className="truncate">{ev}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full sm:w-auto px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-sm font-bold shadow-sm transition cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          {saving ? 'সেভ হচ্ছে...' : 'নাম এন্ট্রি করুন'}
+        </button>
+      </form>
+
+      {/* ২. সর্টিং ও টিচারদের প্রিন্টেবল কল-শিট */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 print:border-0 print:shadow-none print:p-0">
+        <div className="print:hidden flex flex-wrap items-center justify-between gap-3 mb-4 border-b pb-3">
+          <h2 className="font-bold text-slate-800 text-sm sm:text-base">
+            ২. মাঠের তালিকা (Sorting & Print Sheet) — মোট {displayList.length}{' '}
+            জন
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={filterGroup}
+              onChange={(e) => setFilterGroup(e.target.value)}
+              className="px-3 py-1.5 border rounded-lg text-xs bg-white outline-none"
+            >
+              <option value="ALL">সব গ্রুপ</option>
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterEvent}
+              onChange={(e) => setFilterEvent(e.target.value)}
+              className="px-3 py-1.5 border rounded-lg text-xs bg-white outline-none"
+            >
+              <option value="ALL">সব ইভেন্ট</option>
+              {events.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0F294A] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Print Call-Sheet
+            </button>
+          </div>
+        </div>
+
+        {/* প্রিন্ট হেডার */}
+        <div className="hidden print:block text-center mb-4 border-b pb-2">
+          <h1 className="text-lg font-bold text-black">
+            SENPARA RADHARANI HIGH SCHOOL (H.S.)
+          </h1>
+          <p className="text-sm font-semibold">
+            Annual Sports {year} — Field Call-Sheet
+          </p>
+          <p className="text-xs mt-1">
+            Group:{' '}
+            <strong>
+              {filterGroup === 'ALL' ? 'All Groups' : filterGroup}
+            </strong>{' '}
+            | Event:{' '}
+            <strong>
+              {filterEvent === 'ALL' ? 'All Events' : filterEvent}
+            </strong>
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-100 print:bg-slate-200 text-slate-700 text-left">
+                <th className="border border-slate-300 px-2 py-2 text-center w-10">
+                  Sl
+                </th>
+                <th className="border border-slate-300 px-2 py-2 w-16 text-center">
+                  Bib No.
+                </th>
+                <th className="border border-slate-300 px-2 py-2">
+                  ছাত্র/ছাত্রীর নাম
+                </th>
+                <th className="border border-slate-300 px-2 py-2">
+                  Class / Sec / Roll
+                </th>
+                <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
+                <th className="border border-slate-300 px-2 py-2">
+                  ইভেন্টসমূহ
+                </th>
+                <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
+                  Position / Mark
+                </th>
+                <th className="print:hidden border border-slate-300 px-2 py-2 w-16 text-center">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayList.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="border border-slate-300 px-4 py-6 text-center text-slate-400"
+                  >
+                    কোনো অংশগ্রহণকারী পাওয়া যায়নি।
+                  </td>
+                </tr>
+              ) : (
+                displayList.map((item, index) => (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="border border-slate-300 px-2 py-2 text-center">
+                      {index + 1}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-2 text-center font-semibold">
+                      {item.bibNo || '-'}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-2 font-medium">
+                      {item.studentName}
+                      {item.studentType === 'ex' && (
+                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 print:border print:border-slate-400">
+                          Ex
+                        </span>
+                      )}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-2">
+                      {item.studentClass}
+                      {item.section ? ` - ${item.section}` : ''}
+                      {item.roll ? ` (${item.roll})` : ''}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-2">
+                      {item.group}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-2">
+                      {Array.isArray(item.events) ? item.events.join(', ') : ''}
+                    </td>
+                    <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
+                    <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReg(item)}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                        title="Delete Entry"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ডায়নামিক গ্রুপ ও ইভেন্ট ম্যানেজ করার Modal */}
+      {showConfigModal && (
+        <div className="print:hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="font-bold text-slate-800">
+                গ্রুপ ও ইভেন্ট পরিচালনা
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(false)}
+                className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* গ্রুপ যোগ/বাদ */}
+            <div className="mb-5">
+              <h4 className="text-xs font-bold text-slate-600 mb-2">
+                গ্রুপসমূহ (Groups)
+              </h4>
+              <div className="flex gap-2 mb-2">
+                <input
+                  type="text"
+                  placeholder="নতুন গ্রুপের নাম..."
+                  value={newGroupInput}
+                  onChange={(e) => setNewGroupInput(e.target.value)}
+                  className="flex-1 px-3 py-1.5 border rounded-lg text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = newGroupInput.trim();
+                    if (!val || groups.includes(val)) return;
+                    saveConfigLists([...groups, val], events);
+                    setNewGroupInput('');
+                  }}
+                  className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {groups.map((g) => (
+                  <span
+                    key={g}
+                    className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg text-xs"
+                  >
+                    {g}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveConfigLists(
+                          groups.filter((item) => item !== g),
+                          events
+                        )
+                      }
+                      className="text-red-500 hover:text-red-700 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* ইভেন্ট যোগ/বাদ */}
+            <div>
+              <h4 className="text-xs font-bold text-slate-600 mb-2">
+                ইভেন্টসমূহ (Events)
+              </h4>
+              <div className="flex gap-2 mb-2">
+                <input
+                  type="text"
+                  placeholder="নতুন ইভেন্টের নাম..."
+                  value={newEventInput}
+                  onChange={(e) => setNewEventInput(e.target.value)}
+                  className="flex-1 px-3 py-1.5 border rounded-lg text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = newEventInput.trim();
+                    if (!val || events.includes(val)) return;
+                    saveConfigLists(groups, [...events, val]);
+                    setNewEventInput('');
+                  }}
+                  className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {events.map((ev) => (
+                  <span
+                    key={ev}
+                    className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg text-xs"
+                  >
+                    {ev}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveConfigLists(
+                          groups,
+                          events.filter((item) => item !== ev)
+                        )
+                      }
+                      className="text-red-500 hover:text-red-700 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
