@@ -292,8 +292,8 @@ export default function SportsFieldEntry({
               maxLength={6}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="PIN লিখুন (যেমন: 2026)"
-              className="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none"
+              placeholder="4 সংখ্যার PIN দিন "
+              className="w-full text-center text-2xl tracking-normal  font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none"
             />
             {pinError && (
               <p className="text-xs text-red-600 font-medium">{pinError}</p>
@@ -315,17 +315,19 @@ export default function SportsFieldEntry({
               </button>
             )}
 
+            {onBack && (
             <button
               type="button"
               onClick={() => {
                 const shareUrl = `${window.location.origin}/?field-entry=1`;
                 navigator.clipboard.writeText(shareUrl);
-                alert(`লিংক কপি হয়েছে!\n${shareUrl}\nPIN: 2026`);
+                alert(`লিংক কপি হয়েছে!\n${shareUrl}`);
               }}
-              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium rounded-lg shadow cursor-pointer"
+              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-green  text-xl  sm:text-sm font-bold  rounded-lg shadow cursor-pointer"
             >
               Copy Judge Link
             </button>
+        )}
           </form>
         </div>
       </div>
