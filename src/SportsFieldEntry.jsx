@@ -323,7 +323,7 @@ export default function SportsFieldEntry({
                 navigator.clipboard.writeText(shareUrl);
                 alert(`লিংক কপি হয়েছে!\n${shareUrl}`);
               }}
-              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-green  text-xl  sm:text-sm font-bold  rounded-lg shadow cursor-pointer"
+              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-green-400   text-xl  sm:text-sm font-bold  rounded-lg shadow cursor-pointer"
             >
               Copy Judge Link
             </button>
