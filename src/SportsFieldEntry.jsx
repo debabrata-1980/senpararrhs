@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   collection,
   doc,
-  addDoc,
+  setDoc,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -16,7 +16,18 @@ import {
   UserSearch,
   RefreshCw,
   Users,
+  Search,
+  Edit3,
+  X,
 } from 'lucide-react';
+
+// নিরাপদ Firestore Document ID তৈরির ফাংশন
+const sanitizeId = (str) =>
+  String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 
 export default function SportsFieldEntry({
   db,
@@ -44,8 +55,16 @@ export default function SportsFieldEntry({
     new Date().toISOString().split('T')[0]
   );
 
-  // Firebase থেকে রেজিস্ট্রেশন তালিকা লাইভ লোড করার জন্য
+  // Firebase থেকে লাইভ ডেটা
   const [registrations, setRegistrations] = useState([]);
+  const [liveExStudents, setLiveExStudents] = useState([]);
+  const [resultsList, setResultsList] = useState([]);
+
+  // Edit মোড ও সার্চ মডাল
+  const [editingDocId, setEditingDocId] = useState(null);
+  const [showEditSearchModal, setShowEditSearchModal] = useState(false);
+  const [editSearchQuery, setEditSearchQuery] = useState('');
+  const [activeExSuggestPos, setActiveExSuggestPos] = useState(null);
 
   const emptyWinner = {
     isExStudent: false,
@@ -88,19 +107,61 @@ export default function SportsFieldEntry({
     return () => unsub();
   }, [db, appId]);
 
-  // sports_participants থেকে রেজিস্ট্রেশন লিস্ট লাইভ লোড
+  // sports_participants লাইভ লোড
   useEffect(() => {
     if (!db || !appId) return;
     const unsub = onSnapshot(
       baseCol('sports_participants'),
       (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setRegistrations(list);
+        setRegistrations(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       },
       () => {}
     );
     return () => unsub();
   }, [db, appId]);
+
+  // exStudents লাইভ লোড (অটো-ফেচের জন্য)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      baseCol('exStudents'),
+      (snap) => {
+        setLiveExStudents(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // sports_results লাইভ লোড (নিচের রিসেন্ট লিস্ট ও Edit-এর জন্য)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      baseCol('sports_results'),
+      (snap) => {
+        setResultsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  const activeExStudents =
+    Array.isArray(exStudents) && exStudents.length > 0
+      ? exStudents
+      : liveExStudents;
+
+  // Ex-Student সাজেশন ফিল্টার
+  const getExSuggestions = (query) => {
+    const q = String(query || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    return activeExStudents
+      .filter((ex) => {
+        const nm = String(ex.exName || ex.name || ex.studentName || '').toLowerCase();
+        return nm.includes(q);
+      })
+      .slice(0, 6);
+  };
 
   // নির্বাচিত সাল, গ্রুপ ও ইভেন্ট অনুযায়ী রেজিস্টার্ড ছাত্রদের ফিল্টার
   const matchedParticipants = useMemo(() => {
@@ -125,6 +186,42 @@ export default function SportsFieldEntry({
       return yearMatch && groupMatch && eventMatch;
     });
   }, [registrations, year, group, eventName]);
+
+  // রিসেন্ট রেজাল্ট তালিকা (নতুন/আপডেট হওয়াগুলো একদম ওপরে)
+  const sortedResults = useMemo(() => {
+    const targetYr = String(year || '').trim();
+    return resultsList
+      .filter((r) => !r.year || String(r.year).trim() === targetYr)
+      .sort((a, b) => {
+        const timeA =
+          a.updatedAtMs ||
+          a.updatedAt?.toMillis?.() ||
+          a.createdAt?.toMillis?.() ||
+          0;
+        const timeB =
+          b.updatedAtMs ||
+          b.updatedAt?.toMillis?.() ||
+          b.createdAt?.toMillis?.() ||
+          0;
+        return timeB - timeA;
+      });
+  }, [resultsList, year]);
+
+  // Edit Search মডালের রেজাল্ট
+  const filteredEditResults = useMemo(() => {
+    const q = editSearchQuery.trim().toLowerCase();
+    if (!q) return sortedResults.slice(0, 15);
+    return sortedResults.filter((r) => {
+      const evMatch = String(r.eventName || '').toLowerCase().includes(q);
+      const grpMatch = String(r.group || '').toLowerCase().includes(q);
+      const winnerMatch =
+        Array.isArray(r.winners) &&
+        r.winners.some((w) =>
+          String(w.name || '').toLowerCase().includes(q)
+        );
+      return evMatch || grpMatch || winnerMatch;
+    });
+  }, [sortedResults, editSearchQuery]);
 
   const handleUnlock = (e) => {
     e.preventDefault();
@@ -153,7 +250,7 @@ export default function SportsFieldEntry({
         isExStudent: isEx,
         studentClass: isEx ? 'V' : reg.studentClass || 'V',
         section: isEx ? 'A' : reg.section || 'A',
-        rollNo: isEx ? '' : String(reg.rollNo || ''),
+        rollNo: isEx ? '' : String(reg.rollNo || reg.roll || ''),
         admissionYear: isEx
           ? String(reg.admissionYear || reg.passingYear || reg.batch || '')
           : '',
@@ -161,6 +258,63 @@ export default function SportsFieldEntry({
         found: true,
       },
     }));
+  };
+
+  // পুরনো রেজাল্ট ফর্মে Edit করার জন্য লোড করা
+  const loadResultForEdit = (res) => {
+    setEditingDocId(res.id);
+    if (res.year) setYear(String(res.year));
+    if (res.eventName) setEventName(res.eventName);
+    if (res.group) setGroup(res.group);
+    if (res.date) setEventDate(res.date);
+
+    const nextWinners = {
+      '1st': { ...emptyWinner },
+      '2nd': { ...emptyWinner },
+      '3rd': { ...emptyWinner },
+    };
+
+    if (Array.isArray(res.winners)) {
+      res.winners.forEach((w) => {
+        const key = String(w.position || '').startsWith('1')
+          ? '1st'
+          : String(w.position || '').startsWith('2')
+          ? '2nd'
+          : String(w.position || '').startsWith('3')
+          ? '3rd'
+          : null;
+        if (key) {
+          nextWinners[key] = {
+            isExStudent: Boolean(w.isExStudent),
+            studentClass: w.isExStudent ? 'V' : w.studentClass || 'V',
+            section: w.isExStudent ? 'A' : w.section || 'A',
+            rollNo: w.isExStudent ? '' : String(w.rollNo || ''),
+            admissionYear: w.isExStudent ? String(w.admissionYear || '') : '',
+            name: w.name || '',
+            found: true,
+          };
+        }
+      });
+    }
+
+    setWinners(nextWinners);
+    setShowEditSearchModal(false);
+    setEditSearchQuery('');
+    setStatusMsg({
+      type: 'success',
+      text: `Edit Mode চালু হয়েছে: ${res.eventName} (${res.group})`,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const resetForm = () => {
+    setEditingDocId(null);
+    setEventName('');
+    setWinners({
+      '1st': { ...emptyWinner },
+      '2nd': { ...emptyWinner },
+      '3rd': { ...emptyWinner },
+    });
   };
 
   const updateWinnerField = (pos, field, value) => {
@@ -179,13 +333,13 @@ export default function SportsFieldEntry({
         if (cls && roll) {
           const match = students.find(
             (s) =>
-              String(s.studentClass || '')
+              String(s.studentClass || s.class || '')
                 .trim()
                 .toLowerCase() === cls &&
-              String(s.section || 'A')
+              String(s.section || s.sec || 'A')
                 .trim()
                 .toLowerCase() === sec &&
-              String(s.rollNo || '').trim() === roll
+              String(s.rollNo || s.roll || '').trim() === roll
           );
           if (match) {
             updated.name =
@@ -207,7 +361,7 @@ export default function SportsFieldEntry({
     if (!eventName.trim()) {
       setStatusMsg({
         type: 'error',
-        text: 'অনুগ্রহ করে খেলার (Event) নাম লিখুন।',
+        text: 'অনুগ্রহ করে খেলার (Event) নাম নির্বাচন করুন।',
       });
       return;
     }
@@ -239,27 +393,43 @@ export default function SportsFieldEntry({
 
     setSaving(true);
     try {
-      await addDoc(baseCol('sports_results'), {
-        year: String(year),
-        eventName: eventName.trim(),
-        group,
-        date: eventDate,
-        winners: entries,
-        approved: Boolean(settings.autoApprove),
-        source: 'field_entry',
-        createdAt: serverTimestamp(),
-      });
+      const docId =
+        editingDocId ||
+        `${sanitizeId(year)}_${sanitizeId(eventName)}_${sanitizeId(group)}`;
+      const docRef = doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_results',
+        docId
+      );
+
+      await setDoc(
+        docRef,
+        {
+          year: String(year),
+          eventName: eventName.trim(),
+          group,
+          date: eventDate,
+          winners: entries,
+          approved: Boolean(settings.autoApprove),
+          source: 'field_entry',
+          updatedAtMs: Date.now(),
+          updatedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
 
       setStatusMsg({
         type: 'success',
-        text: `সফলভাবে সেভ হয়েছে: ${eventName} (${group})!`,
+        text: editingDocId
+          ? `সফলভাবে আপডেট হয়েছে: ${eventName} (${group})!`
+          : `সফলভাবে সেভ হয়েছে: ${eventName} (${group})!`,
       });
-      setEventName('');
-      setWinners({
-        '1st': { ...emptyWinner },
-        '2nd': { ...emptyWinner },
-        '3rd': { ...emptyWinner },
-      });
+      resetForm();
     } catch (err) {
       console.error(err);
       setStatusMsg({
@@ -292,8 +462,8 @@ export default function SportsFieldEntry({
               maxLength={6}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="4 সংখ্যার PIN দিন "
-              className="w-full text-center text-2xl tracking-normal  font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none"
+              placeholder="PIN লিখুন (যেমন: 2026)"
+              className="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none"
             />
             {pinError && (
               <p className="text-xs text-red-600 font-medium">{pinError}</p>
@@ -305,8 +475,8 @@ export default function SportsFieldEntry({
               <Unlock className="w-4 h-4" />
               Unlock Form
             </button>
-            {!window.location.search.includes('field-entry=1') && (
-            <button
+            {onBack && (
+              <button
                 type="button"
                 onClick={onBack}
                 className="w-full text-xs text-slate-500 hover:text-slate-800 py-2 cursor-pointer"
@@ -315,19 +485,17 @@ export default function SportsFieldEntry({
               </button>
             )}
 
-            {!window.location.search.includes('field-entry=1') && (
-             <button
+            <button
               type="button"
               onClick={() => {
                 const shareUrl = `${window.location.origin}/?field-entry=1`;
                 navigator.clipboard.writeText(shareUrl);
-                alert(`লিংক কপি হয়েছে!\n${shareUrl}`);
+                alert(`লিংক কপি হয়েছে!\n${shareUrl}\nPIN: 2026`);
               }}
-              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-green-400   text-xl  sm:text-sm font-bold  rounded-lg shadow cursor-pointer"
+              className="w-full py-2 mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium rounded-lg shadow cursor-pointer"
             >
               Copy Judge Link
             </button>
-        )}
           </form>
         </div>
       </div>
@@ -361,7 +529,6 @@ export default function SportsFieldEntry({
     'Slow Cycling',
   ];
 
-  // SportsRegistration-এর "গ্রুপ ও ইভেন্ট পরিচালনা" থেকে লাইভ সিঙ্ক হবে
   const groups =
     Array.isArray(settings.groups) && settings.groups.length > 0
       ? settings.groups
@@ -373,8 +540,8 @@ export default function SportsFieldEntry({
 
   return (
     <div className="max-w-2xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen">
+      {/* হেডার */}
       <div className="bg-orange-500 text-white rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-md border border-[#C9A24B]/40">
-        {/* বাম পাশ: ব্যাক বাটন, ট্রফি আইকন ও শিরোনাম */}
         <div className="flex items-center gap-3 min-w-0">
           {onBack && (
             <button
@@ -392,21 +559,30 @@ export default function SportsFieldEntry({
             <h1 className="font-bold text-base sm:text-lg text-white tracking-wide leading-normal whitespace-nowrap">
               Field Result Entry
             </h1>
-            <p className="text-bold text-white-300 truncate">
+            <p className="text-xs text-orange-50 truncate">
               Senpara Radharani High School (H.S.)
             </p>
           </div>
         </div>
 
-        {/* ডান পাশ: লক বাটন */}
-        <button
-          type="button"
-          onClick={() => setIsUnlocked(false)}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
-        >
-          <Lock className="w-3.5 h-3.5 text-[#C9A24B]" />
-          Lock
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowEditSearchModal(true)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-white text-orange-700 hover:bg-orange-50 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            খুঁজুন / Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsUnlocked(false)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-semibold transition cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5 text-[#C9A24B]" />
+            Lock
+          </button>
+        </div>
       </div>
 
       {statusMsg && (
@@ -423,6 +599,21 @@ export default function SportsFieldEntry({
             <AlertCircle className="w-5 h-5 shrink-0" />
           )}
           <span>{statusMsg.text}</span>
+        </div>
+      )}
+
+      {editingDocId && (
+        <div className="mb-4 px-3.5 py-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between gap-2 text-xs text-amber-900">
+          <span>
+            <strong>Edit Mode:</strong> "{eventName} ({group})" আপডেট করছেন।
+          </span>
+          <button
+            type="button"
+            onClick={resetForm}
+            className="underline font-bold cursor-pointer shrink-0"
+          >
+            বাতিল
+          </button>
         </div>
       )}
 
@@ -461,7 +652,6 @@ export default function SportsFieldEntry({
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               ইভেন্ট / খেলার নাম (যেমন: 100m Race, Long Jump)
             </label>
-
             <select
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
@@ -494,7 +684,7 @@ export default function SportsFieldEntry({
           </div>
         </div>
 
-        {/* নতুন: রেজিস্ট্রেশন তালিকা থেকে দ্রুত 1st / 2nd / 3rd পিক করার বক্স */}
+        {/* রেজিস্টার্ড তালিকা */}
         {eventName && (
           <div className="bg-blue-50 rounded-2xl p-4 shadow-sm border border-blue-200 space-y-2.5">
             <div className="flex items-center justify-between border-b border-blue-200 pb-2">
@@ -521,7 +711,9 @@ export default function SportsFieldEntry({
                   >
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
-                        {reg.chestNo ? `[#${reg.chestNo}] ` : ''}
+                        {reg.bibNo || reg.chestNo
+                          ? `[#${reg.bibNo || reg.chestNo}] `
+                          : ''}
                         {reg.studentName || reg.name}
                       </p>
                       <p className="text-[11px] text-slate-500">
@@ -529,7 +721,7 @@ export default function SportsFieldEntry({
                           ? 'Ex-Student'
                           : `Class ${reg.studentClass || '-'} | Sec ${
                               reg.section || 'A'
-                            } | Roll ${reg.rollNo || '-'}`}
+                            } | Roll ${reg.rollNo || reg.roll || '-'}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -557,6 +749,7 @@ export default function SportsFieldEntry({
           </div>
         )}
 
+        {/* 1st / 2nd / 3rd প্লেস ফর্ম */}
         {['1st', '2nd', '3rd'].map((pos) => {
           const w = winners[pos];
           const label =
@@ -565,6 +758,10 @@ export default function SportsFieldEntry({
               : pos === '2nd'
               ? '🥈 ২য় স্থান (2nd Place)'
               : '🥉 ৩য় স্থান (3rd Place)';
+          const exSuggestions =
+            w.isExStudent && activeExSuggestPos === pos
+              ? getExSuggestions(w.name)
+              : [];
 
           return (
             <div
@@ -577,9 +774,10 @@ export default function SportsFieldEntry({
                   <input
                     type="checkbox"
                     checked={w.isExStudent}
-                    onChange={(e) =>
-                      updateWinnerField(pos, 'isExStudent', e.target.checked)
-                    }
+                    onChange={(e) => {
+                      updateWinnerField(pos, 'isExStudent', e.target.checked);
+                      setActiveExSuggestPos(null);
+                    }}
                     className="rounded accent-[#0F294A]"
                   />
                   প্রাক্তন (Ex-Student)
@@ -650,37 +848,63 @@ export default function SportsFieldEntry({
                   <div className="relative">
                     <input
                       type="text"
-                      list={`ex-list-${pos}`}
                       value={w.name}
+                      onFocus={() => setActiveExSuggestPos(pos)}
                       onChange={(e) => {
                         const val = e.target.value;
                         updateWinnerField(pos, 'name', val);
-                        const matched = exStudents.find(
-                          (ex) =>
-                            (ex.exName || ex.name || '').toLowerCase() ===
-                            val.toLowerCase()
-                        );
-                        if (matched) {
-                          updateWinnerField(
-                            pos,
-                            'admissionYear',
-                            matched.exAdmYear || matched.admissionYear || ''
-                          );
-                        }
+                        updateWinnerField(pos, 'found', false);
+                        setActiveExSuggestPos(pos);
                       }}
                       placeholder="নামের ২-৩টি অক্ষর লিখুন..."
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#0F294A]"
                     />
-                    <datalist id={`ex-list-${pos}`}>
-                      {exStudents.map((ex) => (
-                        <option key={ex.id} value={ex.exName || ex.name} />
-                      ))}
-                    </datalist>
+                    {exSuggestions.length > 0 && (
+                      <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                        {exSuggestions.map((ex) => {
+                          const exNm =
+                            ex.exName || ex.name || ex.studentName || '';
+                          const exYr =
+                            ex.exAdmYear ||
+                            ex.admissionYear ||
+                            ex.passingYear ||
+                            ex.batch ||
+                            '';
+                          return (
+                            <button
+                              key={ex.id}
+                              type="button"
+                              onClick={() => {
+                                setWinners((prev) => ({
+                                  ...prev,
+                                  [pos]: {
+                                    ...prev[pos],
+                                    name: exNm,
+                                    admissionYear: String(exYr),
+                                    found: true,
+                                  },
+                                }));
+                                setActiveExSuggestPos(null);
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-orange-50 border-b last:border-b-0 border-slate-100 text-xs cursor-pointer"
+                            >
+                              <span className="font-bold text-slate-800">
+                                {exNm}
+                              </span>
+                              {exYr && (
+                                <span className="ml-2 text-slate-500">
+                                  ({exYr})
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                   {w.admissionYear && (
                     <p className="text-[11px] text-emerald-700 font-medium">
-                      ✓ ডেটাবেস থেকে পাওয়া গেছে (Admission Year:{' '}
-                      {w.admissionYear})
+                      ✓ ডেটাবেস থেকে পাওয়া গেছে (Year/Batch: {w.admissionYear})
                     </p>
                   )}
                 </div>
@@ -689,7 +913,7 @@ export default function SportsFieldEntry({
               <div>
                 <label className="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-1">
                   <span>ছাত্র/ছাত্রীর নাম (Name)</span>
-                  {w.found && !w.isExStudent && (
+                  {w.found && (
                     <span className="text-emerald-600 flex items-center gap-1">
                       <UserSearch className="w-3.5 h-3.5" /> অটো-ফেচ হয়েছে
                     </span>
@@ -726,11 +950,130 @@ export default function SportsFieldEntry({
           ) : (
             <>
               <Save className="w-5 h-5 text-[#C9A24B]" />
-              Save Result
+              {editingDocId ? 'Update Result' : 'Save Result'}
             </>
           )}
         </button>
       </form>
+
+      {/* নিচে রিসেন্ট এন্ট্রির তালিকা (নতুনগুলো একদম ওপরে) */}
+      <div className="mt-8 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div className="flex items-center justify-between border-b pb-2">
+          <h3 className="font-bold text-sm text-[#0F294A]">
+            সাম্প্রতিক ফলাফল তালিকা ({sortedResults.length}টি)
+          </h3>
+          <span className="text-[11px] text-slate-500">
+            নতুন এন্ট্রিগুলো সবার ওপরে
+          </span>
+        </div>
+
+        {sortedResults.length === 0 ? (
+          <p className="text-xs text-slate-400 text-center py-4">
+            এখনো কোনো ফলাফল এন্ট্রি হয়নি।
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {sortedResults.map((res) => (
+              <div
+                key={res.id}
+                className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-start justify-between gap-2"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-bold text-[#0F294A]">
+                    {res.eventName}{' '}
+                    <span className="text-xs font-medium text-slate-500">
+                      • {res.group}
+                    </span>
+                  </p>
+                  <div className="text-xs text-slate-700 space-y-0.5">
+                    {Array.isArray(res.winners) &&
+                      res.winners.map((w, i) => (
+                        <p key={i}>
+                          <span className="font-semibold">{w.position}:</span>{' '}
+                          {w.name}
+                          {w.isExStudent
+                            ? ` (Ex${
+                                w.admissionYear ? ` - ${w.admissionYear}` : ''
+                              })`
+                            : w.studentClass
+                            ? ` (${w.studentClass}${
+                                w.section ? `-${w.section}` : ''
+                              }${w.rollNo ? `, Roll: ${w.rollNo}` : ''})`
+                            : ''}
+                        </p>
+                      ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => loadResultForEdit(res)}
+                  className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* সার্চ করে পুরনো রেজাল্ট Edit করার Modal */}
+      {showEditSearchModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b pb-3 mb-3">
+              <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                <Search className="w-4 h-4 text-orange-600" />
+                রেজাল্ট খুঁজুন ও Edit করুন
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowEditSearchModal(false)}
+                className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              placeholder="ইভেন্ট, গ্রুপ বা বিজয়ীর নাম লিখুন..."
+              value={editSearchQuery}
+              onChange={(e) => setEditSearchQuery(e.target.value)}
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500 mb-3"
+            />
+            <div className="overflow-y-auto space-y-2 flex-1">
+              {filteredEditResults.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-6">
+                  কোনো রেজাল্ট পাওয়া যায়নি।
+                </p>
+              ) : (
+                filteredEditResults.map((res) => (
+                  <button
+                    key={res.id}
+                    type="button"
+                    onClick={() => loadResultForEdit(res)}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50 transition cursor-pointer"
+                  >
+                    <p className="font-bold text-slate-800 text-sm">
+                      {res.eventName}
+                    </p>
+                    <p className="text-xs text-slate-500">{res.group}</p>
+                    <p className="text-xs text-orange-700 mt-1">
+                      {Array.isArray(res.winners)
+                        ? res.winners
+                            .map((w) => `${w.position}: ${w.name}`)
+                            .join(' | ')
+                        : ''}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
