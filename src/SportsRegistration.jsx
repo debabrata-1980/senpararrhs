@@ -610,7 +610,8 @@ export default function SportsRegistration({
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen">
+    <div className="max-w-5xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen print:min-h-0 print:bg-white print:p-0">
+
       {/* হেডার ব্যানার */}
       <div className="print:hidden bg-orange-600 text-white rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
         <div className="flex items-center gap-3">
