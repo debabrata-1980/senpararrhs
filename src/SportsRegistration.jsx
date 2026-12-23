@@ -1087,9 +1087,14 @@ export default function SportsRegistration({
                     <td className="border border-slate-300 px-2 py-2">
                       {item.group}
                     </td>
-                    <td className="border border-slate-300 px-2 py-2">
-                      {Array.isArray(item.events) ? item.events.join(', ') : ''}
-                    </td>
+                   <td className="border border-slate-300 px-2 py-2 font-medium">
+  {filterEvent === 'ALL'
+    ? Array.isArray(item.events)
+      ? item.events.join(', ')
+      : ''
+    : filterEvent}
+</td>
+
                     <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
                     {!isTeacherMode && (
                       <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
