@@ -523,16 +523,9 @@ export default function SportsCertificate({
                         alt={certData.sig2Title}
                         className="max-h-full max-w-[140px] object-contain mix-blend-multiply contrast-125"
                       />
-                    ) : (
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#F3D786] via-[#C9A24B] to-[#8C661A] border-2 border-[#0F294A] flex items-center justify-center shadow-md">
-                        <span className="text-[9px] font-bold text-[#0F294A] leading-tight uppercase">
-                          SRHS
-                          <br />
-                          Seal
-                        </span>
-                      </div>
-                    )}
+                    ) : null}
                   </div>
+
                   <div className="w-40 sm:w-56 border-t-[1.5px] border-[#0F294A] pt-1.5 text-center">
                     <p
                       className="text-sm sm:text-base font-bold text-[#0F294A] leading-snug"
@@ -570,9 +563,6 @@ export default function SportsCertificate({
                     </p>
                     <p className="text-xs sm:text-[13px] italic font-medium text-[#0F294A]/90 leading-tight">
                       {certData.sig3Title}
-                    </p>
-                    <p className="text-[10px] sm:text-[11px] font-medium text-[#0F294A]/80 leading-tight mt-0.5">
-                      Senpara Radharani H.S.
                     </p>
                   </div>
                 </div>
