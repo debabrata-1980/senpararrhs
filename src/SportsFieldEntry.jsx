@@ -20,6 +20,7 @@ import {
   Edit3,
   X,
   Plus,
+  Hash,
 } from 'lucide-react';
 
 // নিরাপদ Firestore Document ID তৈরির ফাংশন
@@ -43,17 +44,13 @@ const DEFAULT_GROUPS = [
 ];
 
 const DEFAULT_EVENTS = [
-  '100mt Run',
-  '200mt Run',
-  '400mt Run',
-  '800mt Run',
+  '100m Race',
+  '200m Race',
+  '400m Race',
+  '800m Race',
   'Long Jump',
   'High Jump',
   'Shot Put',
-  'Discus Throw',
-  'Javelin Throw',
-  'Potato Race',
-  'Needle & Thread Race',
   'Musical Chair',
   'Slow Cycling',
 ];
@@ -72,6 +69,8 @@ export default function SportsFieldEntry({
     fieldEntryEnabled: true,
     fieldPin: '2026',
     autoApprove: true,
+    groups: DEFAULT_GROUPS,
+    events: DEFAULT_EVENTS,
   });
   const [pinInput, setPinInput] = useState('');
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -89,8 +88,9 @@ export default function SportsFieldEntry({
   const [liveExStudents, setLiveExStudents] = useState([]);
   const [resultsList, setResultsList] = useState([]);
 
-  // সার্চ ও মডাল স্টেট
+  // সার্চ, Quick Bib ও মডাল স্টেট
   const [participantSearch, setParticipantSearch] = useState('');
+  const [quickBibInput, setQuickBibInput] = useState('');
   const [editingDocId, setEditingDocId] = useState(null);
   const [showEditSearchModal, setShowEditSearchModal] = useState(false);
   const [editSearchQuery, setEditSearchQuery] = useState('');
@@ -120,7 +120,11 @@ export default function SportsFieldEntry({
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
 
-  // সেটিংস লাইভ লোড
+  const isExGroupSelected = String(group || '')
+    .toLowerCase()
+    .includes('ex-student');
+
+  // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
     if (!db || !appId) return;
     const unsub = onSnapshot(
@@ -143,7 +147,33 @@ export default function SportsFieldEntry({
     return () => unsub();
   }, [db, appId]);
 
-  // রেজিস্ট্রেশন লাইভ লোড
+  // ২. SportsRegistration-এর গ্রুপ ও ইভেন্ট লিস্ট লাইভ সিঙ্ক (sports_config/lists)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      doc(db, 'artifacts', appId, 'public', 'data', 'sports_config', 'lists'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setSettings((prev) => ({
+            ...prev,
+            groups:
+              Array.isArray(data.groups) && data.groups.length > 0
+                ? data.groups
+                : prev.groups,
+            events:
+              Array.isArray(data.events) && data.events.length > 0
+                ? data.events
+                : prev.events,
+          }));
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ৩. রেজিস্ট্রেশন লাইভ লোড
   useEffect(() => {
     if (!db || !appId) return;
     const unsub = onSnapshot(
@@ -156,7 +186,7 @@ export default function SportsFieldEntry({
     return () => unsub();
   }, [db, appId]);
 
-  // Ex-Students লাইভ লোড
+  // ৪. Ex-Students লাইভ লোড
   useEffect(() => {
     if (!db || !appId) return;
     const unsub = onSnapshot(
@@ -169,7 +199,7 @@ export default function SportsFieldEntry({
     return () => unsub();
   }, [db, appId]);
 
-  // রেজাল্ট লাইভ লোড
+  // ৫. রেজাল্ট লাইভ লোড
   useEffect(() => {
     if (!db || !appId) return;
     const unsub = onSnapshot(
@@ -196,15 +226,14 @@ export default function SportsFieldEntry({
       ? settings.events
       : DEFAULT_EVENTS;
 
-  // নির্বাচিত ইভেন্ট ও গ্রুপের রেজিস্টার্ড তালিকা
-  const matchedParticipants = useMemo(() => {
+  // নির্বাচিত ইভেন্ট ও গ্রুপের সব রেজিস্টার্ড তালিকা (Quick Bib-এর জন্য)
+  const eventParticipants = useMemo(() => {
     if (!eventName) return [];
     const targetEv = String(eventName).trim().toLowerCase();
     const targetGrp = String(group || '')
       .trim()
       .toLowerCase();
     const targetYr = String(year || '').trim();
-    const q = participantSearch.trim().toLowerCase();
 
     return registrations
       .filter((r) => {
@@ -218,12 +247,7 @@ export default function SportsFieldEntry({
         const eventMatch = eventsList.some(
           (ev) => String(ev).trim().toLowerCase() === targetEv
         );
-        if (!yearMatch || !groupMatch || !eventMatch) return false;
-        if (!q) return true;
-        const nm = String(r.studentName || r.name || '').toLowerCase();
-        const bib = String(r.bibNo || r.chestNo || '').toLowerCase();
-        const roll = String(r.rollNo || r.roll || '').toLowerCase();
-        return nm.includes(q) || bib.includes(q) || roll === q;
+        return yearMatch && groupMatch && eventMatch;
       })
       .sort((a, b) =>
         String(a.bibNo || a.chestNo || a.studentName || '').localeCompare(
@@ -232,7 +256,33 @@ export default function SportsFieldEntry({
           { numeric: true }
         )
       );
-  }, [registrations, year, group, eventName, participantSearch]);
+  }, [registrations, year, group, eventName]);
+
+  // সার্চ ফিল্টার করা তালিকা (নিচের লম্বা তালিকার জন্য)
+  const matchedParticipants = useMemo(() => {
+    const q = participantSearch.trim().toLowerCase();
+    if (!q) return eventParticipants;
+    return eventParticipants.filter((r) => {
+      const nm = String(r.studentName || r.name || '').toLowerCase();
+      const bib = String(r.bibNo || r.chestNo || '').toLowerCase();
+      const roll = String(r.rollNo || r.roll || '').toLowerCase();
+      return nm.includes(q) || bib.includes(q) || roll === q;
+    });
+  }, [eventParticipants, participantSearch]);
+
+  // Strict Bib Match: শুধু bibNo/chestNo দিয়েই মিল খুঁজবে, রোল নম্বর দিয়ে নয়
+  const quickBibMatch = useMemo(() => {
+    const targetBib = String(quickBibInput || '').trim().toLowerCase();
+    if (!targetBib || !eventName) return null;
+    return (
+      eventParticipants.find(
+        (r) =>
+          String(r.bibNo || r.chestNo || '')
+            .trim()
+            .toLowerCase() === targetBib
+      ) || null
+    );
+  }, [quickBibInput, eventName, eventParticipants]);
 
   // রিসেন্ট রেজাল্ট তালিকা (নতুনগুলো ওপরে)
   const sortedResults = useMemo(() => {
@@ -300,6 +350,7 @@ export default function SportsFieldEntry({
     setWinners({ '1st': null, '2nd': null, '3rd': null });
     setEditingDocId(null);
     setParticipantSearch('');
+    setQuickBibInput('');
   };
 
   const handleGroupChange = (nextGroup) => {
@@ -316,6 +367,7 @@ export default function SportsFieldEntry({
     setWinners({ '1st': null, '2nd': null, '3rd': null });
     setEditingDocId(null);
     setParticipantSearch('');
+    setQuickBibInput('');
   };
 
   const handleUnlock = (e) => {
@@ -332,7 +384,22 @@ export default function SportsFieldEntry({
     }
   };
 
-  // একটি নির্দিষ্ট রেজিস্ট্রেশন কোন পজিশনে আছে তা বের করা
+  const openSpotModal = () => {
+    setSpotPos(!winners['1st'] ? '1st' : !winners['2nd'] ? '2nd' : '3rd');
+    setSpotData({
+      isExStudent: isExGroupSelected,
+      studentClass: 'V',
+      section: 'A',
+      rollNo: '',
+      bibNo: '',
+      admissionYear: '',
+      name: '',
+      found: false,
+    });
+    setShowSpotExSuggest(false);
+    setShowSpotModal(true);
+  };
+
   const getAssignedPos = (regId) => {
     for (const pos of ['1st', '2nd', '3rd']) {
       if (winners[pos]?.regId === regId) return pos;
@@ -364,12 +431,10 @@ export default function SportsFieldEntry({
 
     setWinners((prev) => {
       const next = { ...prev };
-      // একই পজিশনে আবার ক্লিক করলে বাতিল হবে
       if (currentPos === pos) {
         next[pos] = null;
         return next;
       }
-      // অন্য পজিশনে থাকলে সেখান থেকে সরিয়ে নতুন পজিশনে বসাবে
       if (currentPos) {
         next[currentPos] = null;
       }
@@ -428,16 +493,6 @@ export default function SportsFieldEntry({
 
     setWinners((prev) => ({ ...prev, [spotPos]: spotObj }));
     setShowSpotModal(false);
-    setSpotData({
-      isExStudent: false,
-      studentClass: 'V',
-      section: 'A',
-      rollNo: '',
-      bibNo: '',
-      admissionYear: '',
-      name: '',
-      found: false,
-    });
   };
 
   // পুরনো রেজাল্ট Edit করার জন্য লোড করা
@@ -597,6 +652,7 @@ export default function SportsFieldEntry({
       setEditingDocId(null);
       setWinners({ '1st': null, '2nd': null, '3rd': null });
       setParticipantSearch('');
+      setQuickBibInput('');
     } catch (err) {
       console.error(err);
       setStatusMsg({
@@ -787,7 +843,7 @@ export default function SportsFieldEntry({
 
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
-        <div className="sticky top-2 z-30 bg-[#0F294A] text-white rounded-2xl p-3 shadow-lg mb-4 space-y-2 border border-[#C9A24B]/50">
+        <div className="sticky top-2 z-30 bg-[#0F294A] text-white rounded-2xl p-3 shadow-lg mb-3 space-y-2 border border-[#C9A24B]/50">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#C9A24B] truncate">
               {eventName} • {group}
@@ -843,10 +899,7 @@ export default function SportsFieldEntry({
           <div className="flex items-center gap-2 pt-0.5">
             <button
               type="button"
-              onClick={() => {
-                setSpotPos(!winners['1st'] ? '1st' : !winners['2nd'] ? '2nd' : '3rd');
-                setShowSpotModal(true);
-              }}
+              onClick={openSpotModal}
               className="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" /> Spot Entry
@@ -868,7 +921,92 @@ export default function SportsFieldEntry({
         </div>
       )}
 
-      {/* ৩. Full-View অংশগ্রহণকারীদের তালিকা */}
+      {/* ৩. Quick Bib Entry (Strict Bib Match — রোল নম্বরের সাথে কখনো গুলোবে না) */}
+      {eventName && (
+        <div className="bg-amber-50 rounded-2xl p-3.5 shadow-sm border border-amber-200 mb-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+              <Hash className="w-4 h-4 text-amber-600" />
+              Quick Bib Entry (শুধু Bib No দিয়ে)
+            </label>
+            <span className="text-[10px] text-amber-700 font-medium">
+              Roll No এখানে কাজ করবে না
+            </span>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="Bib নম্বর লিখুন (যেমন: 110)"
+              value={quickBibInput}
+              onChange={(e) => setQuickBibInput(e.target.value)}
+              className="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            {quickBibInput && (
+              <button
+                type="button"
+                onClick={() => setQuickBibInput('')}
+                className="px-2.5 bg-white border border-amber-200 rounded-xl text-xs text-amber-800 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {quickBibInput.trim() !== '' && (
+            quickBibMatch ? (
+              <div className="bg-white rounded-xl p-2.5 border border-emerald-300 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                    <span className="text-emerald-700">
+                      [#{quickBibMatch.bibNo || quickBibMatch.chestNo}]
+                    </span>{' '}
+                    {quickBibMatch.studentName || quickBibMatch.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {quickBibMatch.isExStudent ||
+                    quickBibMatch.studentType === 'ex'
+                      ? 'Ex-Student'
+                      : `Class ${quickBibMatch.studentClass || '-'} | Sec ${
+                          quickBibMatch.section || 'A'
+                        } | Roll ${
+                          quickBibMatch.rollNo || quickBibMatch.roll || '-'
+                        }`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {['1st', '2nd', '3rd'].map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => {
+                        toggleWinnerFromReg(pos, quickBibMatch);
+                        setQuickBibInput('');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        pos === '1st'
+                          ? 'bg-amber-500 text-white'
+                          : pos === '2nd'
+                          ? 'bg-slate-600 text-white'
+                          : 'bg-orange-600 text-white'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-red-600 font-medium">
+                এই ইভেন্ট ও গ্রুপে #{quickBibInput} বিব নম্বরটি পাওয়া যায়নি।
+              </p>
+            )
+          )}
+        </div>
+      )}
+
+      {/* ৪. Full-View অংশগ্রহণকারীদের তালিকা */}
       {eventName && (
         <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 mb-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
@@ -899,7 +1037,7 @@ export default function SportsFieldEntry({
               </p>
               <button
                 type="button"
-                onClick={() => setShowSpotModal(true)}
+                onClick={openSpotModal}
                 className="px-4 py-2 bg-orange-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> নতুন / Spot Entry যোগ করুন
@@ -974,7 +1112,7 @@ export default function SportsFieldEntry({
         </div>
       )}
 
-      {/* ৪. নিচে সাম্প্রতিক ফলাফল তালিকা (নতুনগুলো ওপরে) */}
+      {/* ৫. নিচে সাম্প্রতিক ফলাফল তালিকা (নতুনগুলো ওপরে) */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
         <div className="flex items-center justify-between border-b pb-2">
           <h3 className="font-bold text-sm text-[#0F294A]">
@@ -1011,8 +1149,8 @@ export default function SportsFieldEntry({
                           {w.bibNo ? `[#${w.bibNo}] ` : ''}
                           {w.name}
                           {w.isExStudent
-                            ? ` (Ex${
-                                w.admissionYear ? ` - ${w.admissionYear}` : ''
+                            ? ` (Ex-Student${
+                                w.admissionYear ? ` • ${w.admissionYear}` : ''
                               })`
                             : w.studentClass
                             ? ` (${w.studentClass}${
