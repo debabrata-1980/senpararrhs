@@ -2,17 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   collection,
   doc,
-  addDoc,
   deleteDoc,
   onSnapshot,
   setDoc,
   getDoc,
-  updateDoc,
 } from 'firebase/firestore';
 import {
   Users,
   Trophy,
-  Plus,
   Trash2,
   Printer,
   CheckCircle2,
@@ -20,6 +17,8 @@ import {
   Search,
   Settings,
   X,
+  Edit3,
+  Plus,
 } from 'lucide-react';
 
 const DEFAULT_GROUPS = [
@@ -48,6 +47,12 @@ const DEFAULT_EVENTS = [
 
 const MAX_EVENTS_PER_STUDENT = 3;
 
+// নিরাপদ Firestore Document ID তৈরির ফাংশন
+const sanitizeId = (str) =>
+  String(str || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_');
+
 export default function SportsRegistration({
   db,
   appId,
@@ -61,7 +66,7 @@ export default function SportsRegistration({
   const [pinVerified, setPinVerified] = useState(!isTeacherMode);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
-  const TEACHER_PIN = '2026'; // এখানে আপনার পছন্দের পিন দিন
+  const TEACHER_PIN = '2026';
 
   const [year, setYear] = useState(
     selectedSession
@@ -73,9 +78,15 @@ export default function SportsRegistration({
   const [selectedSection, setSelectedSection] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedGender, setSelectedGender] = useState(''); // 'Boys' | 'Girls'
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedEvents, setSelectedEvents] = useState([]);
   const [bibNo, setBibNo] = useState('');
+  const [editingDocId, setEditingDocId] = useState(null);
+
+  // সিঙ্গেল Edit Search মডাল
+  const [showEditSearchModal, setShowEditSearchModal] = useState(false);
+  const [editSearchQuery, setEditSearchQuery] = useState('');
 
   // ডায়নামিক গ্রুপ ও ইভেন্ট লিস্ট
   const [groups, setGroups] = useState(DEFAULT_GROUPS);
@@ -91,7 +102,6 @@ export default function SportsRegistration({
   const [saving, setSaving] = useState(false);
   const [liveExStudents, setLiveExStudents] = useState([]);
 
-  // ১. ওপরের Session বদলালে নিচের year অটো-সিঙ্ক হবে
   useEffect(() => {
     if (selectedSession) {
       setYear(String(selectedSession));
@@ -140,6 +150,7 @@ export default function SportsRegistration({
     });
     return () => unsub();
   }, [db, appId]);
+
   // Firebase থেকে Ex-Students তালিকা লাইভ লোড করা
   useEffect(() => {
     if (!db || !appId) return;
@@ -189,6 +200,17 @@ export default function SportsRegistration({
       ? exStudents
       : liveExStudents;
 
+  const getStudentRefId = (s) => {
+    if (!s) return '';
+    if (s.id) return String(s.id);
+    const name = s.name || s.studentName || '';
+    const roll = s.roll || s.rollNo || s.rollNumber || '';
+    return `${name}_${roll}`;
+  };
+
+  const getStudentRoll = (s) =>
+    s?.roll || s?.rollNo || s?.rollNumber || '';
+
   // ক্লাস / ব্যাচ লিস্ট
   const classOptions = useMemo(() => {
     const vals = activeSourceList
@@ -201,7 +223,7 @@ export default function SportsRegistration({
     return [...new Set(vals)].sort();
   }, [activeSourceList, studentType]);
 
-  // ২. সেকশন লিস্ট (শুধু বর্তমান ছাত্রদের জন্য)
+  // সেকশন লিস্ট
   const sectionOptions = useMemo(() => {
     if (studentType !== 'current') return [];
     const vals = activeSourceList
@@ -215,7 +237,7 @@ export default function SportsRegistration({
     return [...new Set(vals)].sort();
   }, [activeSourceList, selectedClass, studentType]);
 
-  // ক্লাস, সেকশন ও সার্চ অনুযায়ী ফিল্টার করা ছাত্র তালিকা
+  // ফিল্টার করা ছাত্র তালিকা
   const filteredSourceStudents = useMemo(() => {
     return activeSourceList.filter((s) => {
       const cls =
@@ -230,9 +252,7 @@ export default function SportsRegistration({
         !selectedSection ||
         String(sec).toLowerCase() === String(selectedSection).toLowerCase();
       const nameStr = String(s.name || s.studentName || '').toLowerCase();
-      const rollStr = String(
-        s.roll || s.rollNo || s.rollNumber || ''
-      ).toLowerCase();
+      const rollStr = String(getStudentRoll(s)).toLowerCase();
       const q = searchTerm.toLowerCase().trim();
       const matchSearch =
         !q ||
@@ -249,25 +269,164 @@ export default function SportsRegistration({
     studentType,
   ]);
 
-  // ওই ছাত্রটি ইতিমধ্যেই এই বছর কয়টি ইভেন্টে নাম দিয়েছে (সর্বোচ্চ ৩টি চেক)
-  const existingEventsForSelected = useMemo(() => {
-    if (!selectedStudent) return [];
-    const sId =
-      selectedStudent.id || `${selectedStudent.name}_${selectedStudent.roll}`;
-    return registrations
-      .filter((r) => String(r.year) === String(year) && r.studentRefId === sId)
-      .flatMap((r) =>
-        (Array.isArray(r.events) ? r.events : [r.event]).filter(Boolean)
+  // ক্লাস ও Boys/Girls অনুযায়ী গ্রুপ অটো-সিলেক্ট করার ফাংশন
+  const autoSelectGroup = (cls, type, gender) => {
+    if (!gender) return '';
+    if (type === 'ex') {
+      const match = groups.find(
+        (g) =>
+          g.toLowerCase().includes('ex') &&
+          g.toLowerCase().includes(gender.toLowerCase())
       );
-  }, [selectedStudent, registrations, year]);
+      return match || '';
+    }
+    const c = String(cls || '').trim().toUpperCase();
+    const gLower = gender.toLowerCase();
+
+    if (c === 'V' || c === '5') {
+      return (
+        groups.find(
+          (g) => g.includes('12') && g.toLowerCase().includes(gLower)
+        ) || ''
+      );
+    }
+    if (['VI', 'VII', 'VIII', '6', '7', '8'].includes(c)) {
+      return (
+        groups.find(
+          (g) => g.includes('14') && g.toLowerCase().includes(gLower)
+        ) || ''
+      );
+    }
+    if (['IX', 'X', '9', '10'].includes(c)) {
+      return (
+        groups.find(
+          (g) => g.includes('17') && g.toLowerCase().includes(gLower)
+        ) || ''
+      );
+    }
+    if (['XI', 'XII', '11', '12'].includes(c)) {
+      return (
+        groups.find(
+          (g) =>
+            (g.includes('HS') || g.includes('Open') || g.includes('19')) &&
+            g.toLowerCase().includes(gLower)
+        ) || ''
+      );
+    }
+    return '';
+  };
+
+  // ছাত্র সিলেক্ট করলে তার আগের রেজিস্ট্রেশন অটো-লোড করা
+  const handleSelectStudentFromDropdown = (student) => {
+    setSelectedStudent(student);
+    if (!student) {
+      setEditingDocId(null);
+      setSelectedEvents([]);
+      setBibNo('');
+      setSelectedGroup('');
+      setSelectedGender('');
+      return;
+    }
+
+    const sId = getStudentRefId(student);
+    const existingReg = registrations.find(
+      (r) => String(r.year) === String(year) && r.studentRefId === sId
+    );
+
+    if (existingReg) {
+      setEditingDocId(existingReg.id);
+      setSelectedGroup(existingReg.group || '');
+      setBibNo(existingReg.bibNo || '');
+      setSelectedEvents(
+        Array.isArray(existingReg.events)
+          ? existingReg.events
+          : existingReg.event
+          ? [existingReg.event]
+          : []
+      );
+      if (existingReg.gender) {
+        setSelectedGender(existingReg.gender);
+      } else if (existingReg.group?.toLowerCase().includes('girls')) {
+        setSelectedGender('Girls');
+      } else if (existingReg.group?.toLowerCase().includes('boys')) {
+        setSelectedGender('Boys');
+      }
+    } else {
+      setEditingDocId(null);
+      setSelectedEvents([]);
+      setBibNo('');
+      if (selectedGender) {
+        const cls =
+          studentType === 'current'
+            ? student.class || student.studentClass
+            : '';
+        setSelectedGroup(autoSelectGroup(cls, studentType, selectedGender));
+      } else {
+        setSelectedGroup('');
+      }
+    }
+  };
+
+  // যেকোনো রেজিস্টার্ড এন্ট্রি ফর্মে Edit করার জন্য লোড করা
+  const loadRegistrationIntoForm = (reg) => {
+    setStudentType(reg.studentType || 'current');
+    setEditingDocId(reg.id);
+    setSelectedGroup(reg.group || '');
+    setBibNo(reg.bibNo || '');
+    setSelectedEvents(
+      Array.isArray(reg.events) ? reg.events : reg.event ? [reg.event] : []
+    );
+    if (reg.gender) {
+      setSelectedGender(reg.gender);
+    } else if (reg.group?.toLowerCase().includes('girls')) {
+      setSelectedGender('Girls');
+    } else if (reg.group?.toLowerCase().includes('boys')) {
+      setSelectedGender('Boys');
+    }
+
+    const sourceList = reg.studentType === 'ex'
+      ? exStudents.length > 0 ? exStudents : liveExStudents
+      : students;
+    const foundStudent = sourceList.find(
+      (s) => getStudentRefId(s) === reg.studentRefId
+    );
+
+    setSelectedStudent(
+      foundStudent || {
+        id: reg.studentRefId,
+        name: reg.studentName,
+        class: reg.studentClass,
+        section: reg.section,
+        roll: reg.roll,
+      }
+    );
+    if (reg.studentType === 'current') {
+      setSelectedClass(reg.studentClass || '');
+      setSelectedSection(reg.section || '');
+    }
+    setShowEditSearchModal(false);
+    setEditSearchQuery('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGenderChange = (gender) => {
+    setSelectedGender(gender);
+    if (selectedStudent) {
+      const cls =
+        studentType === 'current'
+          ? selectedStudent.class || selectedStudent.studentClass
+          : '';
+      const suggested = autoSelectGroup(cls, studentType, gender);
+      if (suggested) setSelectedGroup(suggested);
+    }
+  };
 
   const toggleEvent = (ev) => {
     if (selectedEvents.includes(ev)) {
       setSelectedEvents((prev) => prev.filter((item) => item !== ev));
       return;
     }
-    const totalCount = existingEventsForSelected.length + selectedEvents.length;
-    if (totalCount >= MAX_EVENTS_PER_STUDENT) {
+    if (selectedEvents.length >= MAX_EVENTS_PER_STUDENT) {
       alert(
         `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
       );
@@ -276,6 +435,7 @@ export default function SportsRegistration({
     setSelectedEvents((prev) => [...prev, ev]);
   };
 
+  // ইউনিক ডকুমেন্ট ID ব্যবহার করে সেভ / আপডেট (কোনো ডুপ্লিকেট হবে না)
   const handleRegister = async (e) => {
     e.preventDefault();
     if (!selectedStudent)
@@ -283,9 +443,7 @@ export default function SportsRegistration({
     if (!selectedGroup) return alert('অনুগ্রহ করে গ্রুপ নির্বাচন করুন।');
     if (selectedEvents.length === 0)
       return alert('কমপক্ষে ১টি ইভেন্ট নির্বাচন করুন।');
-
-    const totalCount = existingEventsForSelected.length + selectedEvents.length;
-    if (totalCount > MAX_EVENTS_PER_STUDENT) {
+    if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
       return alert(
         `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
       );
@@ -293,46 +451,61 @@ export default function SportsRegistration({
 
     setSaving(true);
     try {
-      const sId =
-        selectedStudent.id ||
-        `${selectedStudent.name || selectedStudent.studentName}_${
-          selectedStudent.roll || ''
-        }`;
-      const colRef = collection(
+      const sId = getStudentRefId(selectedStudent);
+      const docId = editingDocId || `${sanitizeId(year)}_${sanitizeId(sId)}`;
+      const docRef = doc(
         db,
         'artifacts',
         appId,
         'public',
         'data',
-        'sports_participants'
+        'sports_participants',
+        docId
       );
-      await addDoc(colRef, {
-        year: String(year),
-        studentRefId: sId,
-        studentType,
-        studentName: selectedStudent.name || selectedStudent.studentName || '',
-        studentClass:
-          studentType === 'current'
-            ? selectedStudent.class || selectedStudent.studentClass || ''
-            : `Ex (${
-                selectedStudent.passingYear || selectedStudent.batch || 'Alumni'
-              })`,
-        section:
-          studentType === 'current'
-            ? selectedStudent.section || selectedStudent.sec || ''
-            : '',
-        roll: selectedStudent.roll || '',
-        group: selectedGroup,
-        events: selectedEvents,
-        bibNo: bibNo.trim() || '',
-        createdAt: new Date().toISOString(),
-      });
 
+      await setDoc(
+        docRef,
+        {
+          year: String(year),
+          studentRefId: sId,
+          studentType,
+          studentName:
+            selectedStudent.name || selectedStudent.studentName || '',
+          studentClass:
+            studentType === 'current'
+              ? selectedStudent.class || selectedStudent.studentClass || ''
+              : `Ex (${
+                  selectedStudent.passingYear ||
+                  selectedStudent.batch ||
+                  'Alumni'
+                })`,
+          section:
+            studentType === 'current'
+              ? selectedStudent.section || selectedStudent.sec || ''
+              : '',
+          roll: getStudentRoll(selectedStudent),
+          gender:
+            selectedGender ||
+            (selectedGroup.toLowerCase().includes('girls') ? 'Girls' : 'Boys'),
+          group: selectedGroup,
+          events: selectedEvents,
+          bibNo: bibNo.trim() || '',
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      alert(
+        editingDocId
+          ? 'এন্ট্রি সফলভাবে আপডেট হয়েছে!'
+          : 'নাম সফলভাবে এন্ট্রি হয়েছে!'
+      );
       setSelectedStudent(null);
+      setEditingDocId(null);
       setSelectedEvents([]);
       setBibNo('');
       setSearchTerm('');
-      alert('নাম সফলভাবে এন্ট্রি হয়েছে!');
+      setSelectedGender('');
     } catch (err) {
       console.error(err);
       alert('সেভ করতে সমস্যা হয়েছে!');
@@ -362,6 +535,21 @@ export default function SportsRegistration({
     }
   };
 
+  // এন্ট্রি সার্চ করে Edit করার রেজাল্ট লিস্ট
+  const editSearchResults = useMemo(() => {
+    const q = editSearchQuery.toLowerCase().trim();
+    const currentYearRegs = registrations.filter(
+      (r) => String(r.year) === String(year)
+    );
+    if (!q) return currentYearRegs.slice(0, 15);
+    return currentYearRegs.filter((r) => {
+      const nameMatch = String(r.studentName || '').toLowerCase().includes(q);
+      const bibMatch = String(r.bibNo || '').toLowerCase().includes(q);
+      const rollMatch = String(r.roll || '').toLowerCase() === q || String(r.roll || '').toLowerCase().includes(q);
+      return nameMatch || bibMatch || rollMatch;
+    });
+  }, [registrations, year, editSearchQuery]);
+
   const displayList = useMemo(() => {
     return registrations
       .filter((r) => String(r.year) === String(year))
@@ -377,6 +565,7 @@ export default function SportsRegistration({
         return (a.studentName || '').localeCompare(b.studentName || '');
       });
   }, [registrations, year, filterGroup, filterEvent]);
+
   if (isTeacherMode && !pinVerified) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
@@ -446,30 +635,42 @@ export default function SportsRegistration({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowConfigModal(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl text-xs font-semibold cursor-pointer"
-        >
-          <Settings className="w-4 h-4" />
-          Manage Groups / Events
-        </button>
-        {!isTeacherMode && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              const shareUrl = `${window.location.origin}/?mode=sports_reg`;
-              const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Registration Link:\n${shareUrl}\nPIN: ${TEACHER_PIN}`;
-              window.open(
-                `https://wa.me/?text=${encodeURIComponent(msg)}`,
-                '_blank'
-              );
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+            onClick={() => setShowEditSearchModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-orange-700 hover:bg-orange-50 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
           >
-            Share on WhatsApp
+            <Search className="w-4 h-4" />
+            এন্ট্রি খুঁজুন / Edit করুন
           </button>
-        )}
+          {!isTeacherMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+                Manage Groups / Events
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const shareUrl = `${window.location.origin}/?mode=sports_reg`;
+                  const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Registration Link:\n${shareUrl}\nPIN: ${TEACHER_PIN}`;
+                  window.open(
+                    `https://wa.me/?text=${encodeURIComponent(msg)}`,
+                    '_blank'
+                  );
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+              >
+                Share on WhatsApp
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* ১. নাম এন্ট্রি ফর্ম */}
@@ -480,17 +681,18 @@ export default function SportsRegistration({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <h2 className="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
             <Trophy className="w-4 h-4 text-orange-600" />
-            ১. অংশগ্রহণকারীর নাম এন্ট্রি
+            {editingDocId
+              ? '১. অংশগ্রহণকারীর তথ্য সংশোধন (Edit Mode)'
+              : '১. অংশগ্রহণকারীর নাম এন্ট্রি'}
           </h2>
           <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => {
                 setStudentType('current');
-                setSelectedStudent(null);
+                handleSelectStudentFromDropdown(null);
                 setSelectedClass('');
                 setSelectedSection('');
-                setSelectedEvents([]);
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 studentType === 'current'
@@ -504,10 +706,9 @@ export default function SportsRegistration({
               type="button"
               onClick={() => {
                 setStudentType('ex');
-                setSelectedStudent(null);
+                handleSelectStudentFromDropdown(null);
                 setSelectedClass('');
                 setSelectedSection('');
-                setSelectedEvents([]);
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 studentType === 'ex'
@@ -600,15 +801,16 @@ export default function SportsRegistration({
           <select
             value={
               selectedStudent
-                ? filteredSourceStudents.indexOf(selectedStudent)
+                ? filteredSourceStudents.findIndex(
+                    (s) => getStudentRefId(s) === getStudentRefId(selectedStudent)
+                  )
                 : ''
             }
             onChange={(e) => {
               const idx = e.target.value;
-              setSelectedStudent(
+              handleSelectStudentFromDropdown(
                 idx !== '' ? filteredSourceStudents[Number(idx)] : null
               );
-              setSelectedEvents([]);
             }}
             className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
           >
@@ -619,35 +821,63 @@ export default function SportsRegistration({
                 {studentType === 'current'
                   ? `Class: ${s.class || s.studentClass || '-'}${
                       s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
-                    }, Roll: ${s.roll || s.rollNo || s.rollNumber || '-'}`
+                    }, Roll: ${getStudentRoll(s) || '-'}`
                   : `Batch: ${s.passingYear || s.batch || 'Ex-Student'}`}
               </option>
             ))}
           </select>
         </div>
 
-        {/* আগের এন্ট্রি সতর্কতা */}
-        {selectedStudent && existingEventsForSelected.length > 0 && (
-          <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-xl text-xs">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              এই ছাত্র/ছাত্রী ইতিমধ্যেই{' '}
-              <strong>{existingEventsForSelected.length}টি</strong> ইভেন্টে নাম
-              দিয়েছে ({existingEventsForSelected.join(', ')})। আর সর্বোচ্চ{' '}
-              <strong>
-                {Math.max(
-                  0,
-                  MAX_EVENTS_PER_STUDENT - existingEventsForSelected.length
-                )}
-                টি
-              </strong>{' '}
-              ইভেন্ট নির্বাচন করা যাবে।
+        {/* Edit Mode সতর্কতা */}
+        {editingDocId && (
+          <div className="flex items-start justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-xl text-xs">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <strong>{selectedStudent?.name || selectedStudent?.studentName}</strong> ইতিমধ্যেই এন্ট্রি করা আছে। নিচে কোনো পরিবর্তন করে <strong>"আপডেট করুন"</strong> বাটনে ক্লিক করলে আগের রেকর্ডটিই আপডেট হবে (ডুপ্লিকেট হবে না)।
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => handleSelectStudentFromDropdown(null)}
+              className="text-amber-900 underline shrink-0 cursor-pointer font-semibold"
+            >
+              বাতিল
+            </button>
           </div>
         )}
 
-        {/* গ্রুপ এবং বিব নম্বর */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Boys/Girls, গ্রুপ এবং বিব নম্বর */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              লিঙ্গ (Boys / Girls)
+            </label>
+            <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+              <button
+                type="button"
+                onClick={() => handleGenderChange('Boys')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  selectedGender === 'Boys'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                Boys (ছেলে)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGenderChange('Girls')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  selectedGender === 'Girls'
+                    ? 'bg-pink-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                Girls (মেয়ে)
+              </button>
+            </div>
+          </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
               গ্রুপ / বিভাগ (Group)
@@ -682,25 +912,19 @@ export default function SportsRegistration({
         {/* ইভেন্ট চেকবক্স */}
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-2">
-            ইভেন্ট নির্বাচন করুন (নির্বাচিত:{' '}
-            {existingEventsForSelected.length + selectedEvents.length} /{' '}
+            ইভেন্ট নির্বাচন করুন (নির্বাচিত: {selectedEvents.length} /{' '}
             {MAX_EVENTS_PER_STUDENT})
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
             {events.map((ev) => {
-              const alreadyRegistered = existingEventsForSelected.includes(ev);
               const isChecked = selectedEvents.includes(ev);
               const limitReached =
-                !isChecked &&
-                existingEventsForSelected.length + selectedEvents.length >=
-                  MAX_EVENTS_PER_STUDENT;
+                !isChecked && selectedEvents.length >= MAX_EVENTS_PER_STUDENT;
               return (
                 <label
                   key={ev}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${
-                    alreadyRegistered
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-700 cursor-not-allowed'
-                      : isChecked
+                    isChecked
                       ? 'bg-orange-50 border-orange-500 text-orange-800 cursor-pointer'
                       : limitReached
                       ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
@@ -709,8 +933,8 @@ export default function SportsRegistration({
                 >
                   <input
                     type="checkbox"
-                    disabled={alreadyRegistered || limitReached}
-                    checked={alreadyRegistered || isChecked}
+                    disabled={limitReached}
+                    checked={isChecked}
                     onChange={() => toggleEvent(ev)}
                     className="accent-orange-600"
                   />
@@ -727,7 +951,11 @@ export default function SportsRegistration({
           className="w-full sm:w-auto px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-sm font-bold shadow-sm transition cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
         >
           <CheckCircle2 className="w-4 h-4" />
-          {saving ? 'সেভ হচ্ছে...' : 'নাম এন্ট্রি করুন'}
+          {saving
+            ? 'সেভ হচ্ছে...'
+            : editingDocId
+            ? 'আপডেট করুন (Update Entry)'
+            : 'নাম এন্ট্রি করুন'}
         </button>
       </form>
 
@@ -817,16 +1045,18 @@ export default function SportsRegistration({
                 <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
                   Position / Mark
                 </th>
-                <th className="print:hidden border border-slate-300 px-2 py-2 w-16 text-center">
-                  Action
-                </th>
+                {!isTeacherMode && (
+                  <th className="print:hidden border border-slate-300 px-2 py-2 w-24 text-center">
+                    Action
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {displayList.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={!isTeacherMode ? 7 : 6}
                     className="border border-slate-300 px-4 py-6 text-center text-slate-400"
                   >
                     কোনো অংশগ্রহণকারী পাওয়া যায়নি।
@@ -852,7 +1082,7 @@ export default function SportsRegistration({
                     <td className="border border-slate-300 px-2 py-2">
                       {item.studentClass}
                       {item.section ? ` - ${item.section}` : ''}
-                      {item.roll ? ` (${item.roll})` : ''}
+                      {item.roll ? ` (Roll: ${item.roll})` : ''}
                     </td>
                     <td className="border border-slate-300 px-2 py-2">
                       {item.group}
@@ -861,16 +1091,28 @@ export default function SportsRegistration({
                       {Array.isArray(item.events) ? item.events.join(', ') : ''}
                     </td>
                     <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
-                    <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReg(item)}
-                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
-                        title="Delete Entry"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
+                    {!isTeacherMode && (
+                      <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => loadRegistrationIntoForm(item)}
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                            title="Edit Entry"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteReg(item)}
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                            title="Delete Entry"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -879,26 +1121,88 @@ export default function SportsRegistration({
         </div>
       </div>
 
+      {/* সিঙ্গেল সার্চ করে Edit করার Modal */}
+      {showEditSearchModal && (
+        <div className="print:hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b pb-3 mb-3">
+              <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
+                <Search className="w-4 h-4 text-orange-600" />
+                এন্ট্রি খুঁজুন ও Edit করুন
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowEditSearchModal(false)}
+                className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              placeholder="বিব নং, নাম বা রোল লিখুন..."
+              value={editSearchQuery}
+              onChange={(e) => setEditSearchQuery(e.target.value)}
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500 mb-3"
+            />
+            <div className="overflow-y-auto space-y-2 flex-1">
+              {editSearchResults.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-6">
+                  কোনো এন্ট্রি পাওয়া যায়নি।
+                </p>
+              ) : (
+                editSearchResults.map((reg) => (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    onClick={() => loadRegistrationIntoForm(reg)}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50 transition cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 text-sm">
+                        {reg.studentName}
+                      </span>
+                      <span className="text-xs font-semibold px-2 py-0.5 bg-slate-100 rounded-md text-slate-700">
+                        Bib: {reg.bibNo || '-'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {reg.studentClass}
+                      {reg.section ? ` - ${reg.section}` : ''}
+                      {reg.roll ? ` | Roll: ${reg.roll}` : ''} • {reg.group}
+                    </p>
+                    <p className="text-xs text-orange-700 mt-1">
+                      {Array.isArray(reg.events) ? reg.events.join(', ') : ''}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ডায়নামিক গ্রুপ ও ইভেন্ট ম্যানেজ করার Modal */}
       {showConfigModal && (
         <div className="print:hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="font-bold text-slate-800">
-                গ্রুপ ও ইভেন্ট পরিচালনা
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl max-h-[85vh] overflow-y-auto space-y-5">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-slate-800 text-base">
+                গ্রুপ ও ইভেন্ট ম্যানেজ করুন
               </h3>
               <button
                 type="button"
                 onClick={() => setShowConfigModal(false)}
                 className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
 
-            {/* গ্রুপ যোগ/বাদ */}
-            <div className="mb-5">
-              <h4 className="text-xs font-bold text-slate-600 mb-2">
+            {/* Groups */}
+            <div>
+              <h4 className="font-semibold text-sm text-slate-700 mb-2">
                 গ্রুপসমূহ (Groups)
               </h4>
               <div className="flex gap-2 mb-2">
@@ -907,7 +1211,7 @@ export default function SportsRegistration({
                   placeholder="নতুন গ্রুপের নাম..."
                   value={newGroupInput}
                   onChange={(e) => setNewGroupInput(e.target.value)}
-                  className="flex-1 px-3 py-1.5 border rounded-lg text-xs outline-none"
+                  className="flex-1 px-3 py-1.5 border rounded-lg text-sm outline-none"
                 />
                 <button
                   type="button"
@@ -919,14 +1223,14 @@ export default function SportsRegistration({
                   }}
                   className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add
+                  <Plus className="w-4 h-4" /> Add
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {groups.map((g) => (
                   <span
                     key={g}
-                    className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg text-xs"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 rounded-lg text-xs text-slate-700"
                   >
                     {g}
                     <button
@@ -939,16 +1243,16 @@ export default function SportsRegistration({
                       }
                       className="text-red-500 hover:text-red-700 cursor-pointer"
                     >
-                      ×
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </span>
                 ))}
               </div>
             </div>
 
-            {/* ইভেন্ট যোগ/বাদ */}
+            {/* Events */}
             <div>
-              <h4 className="text-xs font-bold text-slate-600 mb-2">
+              <h4 className="font-semibold text-sm text-slate-700 mb-2">
                 ইভেন্টসমূহ (Events)
               </h4>
               <div className="flex gap-2 mb-2">
@@ -957,7 +1261,7 @@ export default function SportsRegistration({
                   placeholder="নতুন ইভেন্টের নাম..."
                   value={newEventInput}
                   onChange={(e) => setNewEventInput(e.target.value)}
-                  className="flex-1 px-3 py-1.5 border rounded-lg text-xs outline-none"
+                  className="flex-1 px-3 py-1.5 border rounded-lg text-sm outline-none"
                 />
                 <button
                   type="button"
@@ -969,14 +1273,14 @@ export default function SportsRegistration({
                   }}
                   className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add
+                  <Plus className="w-4 h-4" /> Add
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {events.map((ev) => (
                   <span
                     key={ev}
-                    className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg text-xs"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 rounded-lg text-xs text-slate-700"
                   >
                     {ev}
                     <button
@@ -989,7 +1293,7 @@ export default function SportsRegistration({
                       }
                       className="text-red-500 hover:text-red-700 cursor-pointer"
                     >
-                      ×
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </span>
                 ))}
