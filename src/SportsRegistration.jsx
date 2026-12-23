@@ -1038,7 +1038,10 @@ export default function SportsRegistration({
                 <th className="border border-slate-300 px-2 py-2">
                   Class / Sec / Roll
                 </th>
-                <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
+                {filterGroup === 'ALL' && (
+  <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
+)}
+
                 <th className="border border-slate-300 px-2 py-2">
                  {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
                 </th>
@@ -1085,9 +1088,10 @@ export default function SportsRegistration({
                       {item.section ? ` - ${item.section}` : ''}
                       {item.roll ? ` (Roll: ${item.roll})` : ''}
                     </td>
-                    <td className="border border-slate-300 px-2 py-2">
-                      {item.group}
-                    </td>
+                   {filterGroup === 'ALL' && (
+  <td className="border border-slate-300 px-2 py-2">{item.group}</td>
+)}
+
                    <td className="border border-slate-300 px-2 py-2 font-medium">
                       {filterEvent === 'ALL'
                        ? Array.isArray(item.events)
