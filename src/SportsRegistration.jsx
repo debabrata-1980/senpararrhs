@@ -1040,8 +1040,9 @@ export default function SportsRegistration({
                 </th>
                 <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
                 <th className="border border-slate-300 px-2 py-2">
-                  ইভেন্টসমূহ
+                 {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
                 </th>
+
                 <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
                   Position / Mark
                 </th>
@@ -1088,12 +1089,12 @@ export default function SportsRegistration({
                       {item.group}
                     </td>
                    <td className="border border-slate-300 px-2 py-2 font-medium">
-  {filterEvent === 'ALL'
-    ? Array.isArray(item.events)
-      ? item.events.join(', ')
-      : ''
-    : filterEvent}
-</td>
+                      {filterEvent === 'ALL'
+                       ? Array.isArray(item.events)
+                       ? item.events.join(', ')
+                         : ''
+                         : filterEvent}
+                      </td>
 
                     <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
                     {!isTeacherMode && (
