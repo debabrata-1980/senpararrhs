@@ -24,6 +24,7 @@ export default function SportsSection({
   schoolLogo = '/logo.png',
   onOpenFieldEntry,
   onBack,
+  selectedSession, //
 }) {
   const [results, setResults] = useState([]);
   const [signatures, setSignatures] = useState({});
@@ -31,6 +32,14 @@ export default function SportsSection({
 
   // ফিল্টার স্টেট
   const [selectedYear, setSelectedYear] = useState('All');
+    useEffect(() => {
+    if (selectedSession && selectedSession !== 'All') {
+      setSelectedYear(String(selectedSession));
+    } else {
+      setSelectedYear('All');
+    }
+  }, [selectedSession]);
+
   const [selectedGroup, setSelectedGroup] = useState('All');
   const [selectedEvent, setSelectedEvent] = useState('All');
 
@@ -102,10 +111,13 @@ export default function SportsSection({
   }, [db, appId]);
 
   // ইউনিক সাল ও গ্রুপের তালিকা
-  const years = useMemo(() => {
+   const years = useMemo(() => {
     const s = new Set(results.map((r) => String(r.year)).filter(Boolean));
+    if (selectedSession && selectedSession !== 'All') {
+      s.add(String(selectedSession));
+    }
     return ['All', ...Array.from(s).sort((a, b) => Number(b) - Number(a))];
-  }, [results]);
+  }, [results, selectedSession]);
 
   const groups = useMemo(() => {
     const s = new Set(results.map((r) => r.group).filter(Boolean));
