@@ -133,7 +133,7 @@ export default function SportsAdminSettings({ db, appId }) {
         <div className="flex items-center gap-2">
           <Lock className="w-4 h-4 text-[#0F294A]" />
           <label className="text-sm font-semibold text-slate-700">
-            Field Entry:
+             Teacher Entry(Reg & Field):
           </label>
           <input
             type="checkbox"
