@@ -307,7 +307,14 @@ export default function SportsRegistration({
     searchTerm,
     studentType,
   ]);
+  // ১. রোল বা নাম লিখে সার্চ করলে যদি ১ জন পাওয়া যায়, তবে অটো-সিলেক্ট হবে
+  useEffect(() => {
+    if (searchTerm.trim() !== '' && filteredSourceStudents.length === 1) {
+      setSelectedStudent(filteredSourceStudents[0]);
+    }
+  }, [searchTerm, filteredSourceStudents]);
 
+  
   // ক্লাস ও Boys/Girls অনুযায়ী গ্রুপ অটো-সিলেক্ট করার ফাংশন
   const autoSelectGroup = (cls, type, gender) => {
     if (!gender) return '';
@@ -495,18 +502,24 @@ const handleDeleteEntry = async () => {
   // ইউনিক ডকুমেন্ট ID ব্যবহার করে সেভ / আপডেট (কোনো ডুপ্লিকেট হবে না)
   const handleRegister = async (e) => {
     e.preventDefault();
-    if (!selectedStudent)
+          if (!selectedStudent) {
       return alert('অনুগ্রহ করে একজন ছাত্র/ছাত্রী নির্বাচন করুন।');
-    if (!selectedGroup) return alert('অনুগ্রহ করে গ্রুপ নির্বাচন করুন।');
-    if (selectedEvents.length === 0)
+    }
+    if (!selectedGroup) {
+      return alert('অনুগ্রহ করে গ্রুপ নির্বাচন করুন।');
+    }
+    if (selectedEvents.length === 0) {
       return alert('কমপক্ষে ১টি ইভেন্ট নির্বাচন করুন।');
-    if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
+    }
+    if (studentType === 'current' && !String(bibNo || '').trim()) {
+      return alert('বর্তমান ছাত্র/ছাত্রীর ক্ষেত্রে চেস্ট/বিব নম্বর দেওয়া বাধ্যতামূলক!');
+    }
+if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
       return alert(
         `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
       );
     }
-
-    setSaving(true);
+  setSaving(true);
     try {
       const sId = getStudentRefId(selectedStudent);
       const docId = editingDocId || `${sanitizeId(year)}_${sanitizeId(sId)}`;
