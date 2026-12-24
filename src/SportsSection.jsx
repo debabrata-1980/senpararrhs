@@ -168,7 +168,7 @@ export default function SportsSection({
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-6 h-[calc(100vh-80px)] overflow-y-auto p-4 md:p-6">
       {/* হেডার ব্যানার */}
-      <div className="bg-orange-400 text-white rounded-2xl p-5 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-[#C9A24B]/40">
+      <div className="bg-orange-400 text-white rounded-2xl p-5 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-[#C9A24B]/40 print:hidden">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-[#C9A24B]/20 border border-[#C9A24B]/60 flex items-center justify-center shrink-0">
             <Trophy className="w-8 h-8 text-[#C9A24B]" />
@@ -184,7 +184,15 @@ export default function SportsSection({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+         <div className="flex items-center gap-2 shrink-0 print:hidden">
+        {/* নতুন Print Results বাটন */}
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="flex items-center justify-center gap-2 bg-white hover:bg-slate-100 text-[#0F294A] font-bold px-4 py-2.5 rounded-xl shadow transition cursor-pointer text-sm shrink-0"
+        >
+          🖨️ Print Results
+        </button>
           {onOpenFieldEntry && (
             <button
               onClick={onOpenFieldEntry}
@@ -196,9 +204,22 @@ export default function SportsSection({
           )}
         </div>
       </div>
+      {/* প্রিন্ট করার সময় শুধুমাত্র কাগজে এই হেডারটি দেখাবে */}
+<div className="hidden print:block text-center mb-6 border-b-2 border-black pb-3">
+  <h1 className="text-2xl font-extrabold uppercase tracking-wide text-black">
+    SENPARA RADHARANI HIGH SCHOOL (H.S.)
+  </h1>
+  <p className="text-sm font-semibold text-gray-700">
+    P.O. – Senpara, Karimpur, Dist. – Nadia, West Bengal | ESTD: 1970
+  </p>
+  <h2 className="text-lg font-bold mt-2 uppercase underline text-black">
+    Annual Sports Meet – 2027 (Final Result Sheet)
+  </h2>
+</div>
 
+      
       {/* সার্চ ও ফিল্টার বার */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
