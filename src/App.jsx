@@ -12,7 +12,10 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
-  getFirestore,
+  initializeFirestore, 
+  persistentLocalCache, 
+  persistentMultipleTabManager,
+
   collection,
   doc,
   setDoc,
@@ -99,7 +102,12 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager()
+  })
+});
+
 const appId = 'senpara-school-erp';
 
 const DEFAULT_SCHOOL_INFO = {
