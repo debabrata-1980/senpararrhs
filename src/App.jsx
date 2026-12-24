@@ -1711,7 +1711,7 @@ div[style*="z-index: 2147483647"],
 
       {/* Sidebar */}
       <aside
-        className={`no-print bg-slate-900 text-slate-200 flex flex-col justify-between shrink-0 ${
+        className={`no-print print:hidden bg-slate-900 text-slate-200 flex flex-col justify-between shrink-0 ${
           sidebarOpen ? 'w-full md:w-64' : 'w-full md:w-20'
         }`}
       >
