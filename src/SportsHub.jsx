@@ -34,7 +34,7 @@ export default function SportsHub({
   ];
 
   return (
-    <div className="space-y-4">
+   <div className="h-[calc(100vh-80px)] overflow-y-auto pb-10">
       {/* উপরের পরিপাটি সাব-ট্যাব বার */}
       <div className="print:hidden bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-1.5">
         {tabs.map((tab) => {
