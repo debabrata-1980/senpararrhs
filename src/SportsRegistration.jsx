@@ -415,11 +415,12 @@ const handleDeleteEntry = async () => {
       doc(db, 'artifacts', appId, 'public', 'data', 'sports_registrations', editingDocId)
     );
     alert('সফলভাবে মুছে ফেলা হয়েছে।');
-    setEditingDocId(null);
-  } catch (err) {
-    console.error(err);
-    alert('মুছে ফেলতে সমস্যা হয়েছে!');
-  }
+    resetForm();
+      } catch (err) {
+      console.error(err);
+      alert('মুছে ফেলতে সমস্যা হয়েছে: ' + (err?.message || err));
+    }
+
 };
 
   
@@ -569,6 +570,17 @@ const handleDeleteEntry = async () => {
       setSaving(false);
     }
   };
+const resetForm = () => {
+  setEditingDocId(null);
+  setSelectedStudent(null); // <-- এই লাইনটি ড্রপডাউনকে একদম ফাঁকা করে দেবে
+  setSelectedGroup('');
+  setBibNo('');
+  setSelectedEvents([]);
+  setSearchTerm('');
+  setSelectedGender('');
+};
+
+
 
   const handleDeleteReg = async (item) => {
     if (!window.confirm(`"${item.studentName}"-এর এন্ট্রিটি ডিলিট করতে চান?`))
@@ -850,7 +862,8 @@ const handleDeleteEntry = async () => {
         </div>
 
         {/* ছাত্র নির্বাচন ড্রপডাউন */}
-        <div>
+        {!editingDocId && (
+         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1">
             ছাত্র/ছাত্রী নির্বাচন করুন ({filteredSourceStudents.length} জন পাওয়া
             গেছে)
@@ -884,7 +897,7 @@ const handleDeleteEntry = async () => {
             ))}
           </select>
         </div>
-
+)}
         {/* Edit Mode সতর্কতা */}
         {editingDocId && (
           <div className="flex items-start justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-xl text-xs">
@@ -898,8 +911,8 @@ const handleDeleteEntry = async () => {
   {/* বাতিল করুন বাটন */}
   <button
     type="button"
-    onClick={() => setEditingDocId(null)}
-    className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-sm transition cursor-pointer"
+    onClick={resetForm}
+    className="px-3 py-1.5 rounded-lg bg-green-500 hover:bg-green-700 border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-sm transition cursor-pointer"
   >
     বাতিল করুন
   </button>
