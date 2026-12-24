@@ -405,7 +405,24 @@ export default function SportsRegistration({
       }
     }
   };
+const handleDeleteEntry = async () => {
+  if (!editingDocId) return;
+  const ok = window.confirm('আপনি কি নিশ্চিত যে এই ছাত্র/ছাত্রীর নামটি তালিকা থেকে পুরোপুরি মুছে ফেলতে চান?');
+  if (!ok) return;
 
+  try {
+    await deleteDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', 'sports_registrations', editingDocId)
+    );
+    alert('সফলভাবে মুছে ফেলা হয়েছে।');
+    setEditingDocId(null);
+  } catch (err) {
+    console.error(err);
+    alert('মুছে ফেলতে সমস্যা হয়েছে!');
+  }
+};
+
+  
   // যেকোনো রেজিস্টার্ড এন্ট্রি ফর্মে Edit করার জন্য লোড করা
   const loadRegistrationIntoForm = (reg) => {
     setStudentType(reg.studentType || 'current');
@@ -877,13 +894,27 @@ export default function SportsRegistration({
                 <strong>{selectedStudent?.name || selectedStudent?.studentName}</strong> ইতিমধ্যেই এন্ট্রি করা আছে। নিচে কোনো পরিবর্তন করে <strong>"আপডেট করুন"</strong> বাটনে ক্লিক করলে আগের রেকর্ডটিই আপডেট হবে (ডুপ্লিকেট হবে না)।
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => handleSelectStudentFromDropdown(null)}
-              className="text-amber-900 underline shrink-0 cursor-pointer font-semibold"
-            >
-              বাতিল
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+  {/* বাতিল করুন বাটন */}
+  <button
+    type="button"
+    onClick={() => setEditingDocId(null)}
+    className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-sm transition cursor-pointer"
+  >
+    বাতিল করুন
+  </button>
+
+  {/* মুছে ফেলুন (Delete) বাটন */}
+  <button
+    type="button"
+    onClick={handleDeleteEntry}
+    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+  >
+    <Trash2 className="w-3.5 h-3.5" />
+    মুছে ফেলুন
+  </button>
+</div>
+
           </div>
         )}
 
