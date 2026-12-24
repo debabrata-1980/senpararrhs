@@ -66,7 +66,46 @@ export default function SportsRegistration({
   const [pinVerified, setPinVerified] = useState(!isTeacherMode);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
-  const TEACHER_PIN = '2026';
+     const [teacherPin, setTeacherPin] = useState('2026');
+
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_settings',
+        'config'
+      ),
+      (snap) => {
+        if (snap.exists() && snap.data().fieldPin) {
+          setTeacherPin(String(snap.data().fieldPin));
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+
+  // Firestore থেকে সেটিংসের পিন (fieldPin) লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+    const settingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'sports_settings'); // যদি কালেকশনের নাম অন্য হয় তবে সেটি বসাবেন
+    const unsub = onSnapshot(settingsCol, (snap) => {
+      snap.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data && data.fieldPin) {
+          setTeacherPin(String(data.fieldPin));
+        }
+      });
+    });
+    return () => unsub();
+  }, [db, appId]);
+
 
   const [year, setYear] = useState(
     selectedSession
@@ -594,7 +633,7 @@ export default function SportsRegistration({
           <button
             type="button"
             onClick={() => {
-              if (pinInput.trim() === TEACHER_PIN) {
+              if (pinInput.trim() === teacherPin) {
                 setPinVerified(true);
               } else {
                 setPinError('ভুল পিন নম্বর! আবার চেষ্টা করুন।');
@@ -659,7 +698,7 @@ export default function SportsRegistration({
                 type="button"
                 onClick={() => {
                   const shareUrl = `${window.location.origin}/?mode=sports_reg`;
-                  const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Registration Link:\n${shareUrl}\nPIN: ${TEACHER_PIN}`;
+                  const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Registration Link:\n${shareUrl}`;
                   window.open(
                     `https://wa.me/?text=${encodeURIComponent(msg)}`,
                     '_blank'
