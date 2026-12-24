@@ -78,7 +78,7 @@ export default function SportsFieldEntry({
 
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [eventName, setEventName] = useState('');
-  const [group, setGroup] = useState('Under-12 Boys (V)');
+  const [group, setGroup] = useState('');
   const [eventDate, setEventDate] = useState(
     new Date().toISOString().split('T')[0]
   );
@@ -651,9 +651,12 @@ export default function SportsFieldEntry({
       });
       setEditingDocId(null);
       setWinners({ '1st': null, '2nd': null, '3rd': null });
-      setParticipantSearch('');
+            setParticipantSearch('');
       setQuickBibInput('');
+      setEventName(''); // <-- এই লাইনটি ইভেন্ট ফাঁকা করে অংশগ্রহণকারীদের তালিকা সরিয়ে দেবে
+      setGroup('');
     } catch (err) {
+
       console.error(err);
       setStatusMsg({
         type: 'error',
@@ -714,7 +717,7 @@ export default function SportsFieldEntry({
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-3 sm:p-4 bg-slate-50 min-h-screen pb-16">
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 bg-slate-50 min-h-screen pb-16">
       {/* হেডার */}
       <div className="bg-orange-500 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2 shadow-md border border-[#C9A24B]/40">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -831,6 +834,8 @@ export default function SportsFieldEntry({
               onChange={(e) => handleGroupChange(e.target.value)}
               className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:border-[#0F294A] font-medium"
             >
+              <option value="">-- গ্রুপ নির্বাচন করুন --</option>
+
               {groups.map((g) => (
                 <option key={g} value={g}>
                   {g}
@@ -843,9 +848,11 @@ export default function SportsFieldEntry({
 
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
-        <div className="sticky top-2 z-30 bg-[#0F294A] text-white rounded-2xl p-3 shadow-lg mb-3 space-y-2 border border-[#C9A24B]/50">
+       <div className="sticky top-2 z-30 bg-white text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-slate-200">
+
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#C9A24B] truncate">
+           <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
+
               {eventName} • {group}
             </span>
             {editingDocId && (
@@ -855,7 +862,8 @@ export default function SportsFieldEntry({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+         <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs sm:text-sm">
+
             {[
               { key: '1st', label: '🥇 1st' },
               { key: '2nd', label: '🥈 2nd' },
@@ -865,14 +873,17 @@ export default function SportsFieldEntry({
               return (
                 <div
                   key={key}
-                  className={`rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 ${
+                 className={`rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-1.5 ${
+
                     w
-                      ? 'bg-white/15 border border-white/30'
-                      : 'bg-white/5 border border-white/10 text-slate-300'
+                     ? 'bg-emerald-50 border-2 border-emerald-400 text-slate-900'
+: 'bg-slate-50 border border-slate-200 text-slate-500'
+
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-[10px] text-[#C9A24B]">
+                   <div className="font-bold text-xs sm:text-sm text-[#0F294A]">
+
                       {label}
                     </div>
                     <div className="truncate font-medium">
