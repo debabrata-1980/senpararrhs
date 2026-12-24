@@ -213,7 +213,7 @@ export default function SportsSection({
     P.O. – Senpara, Karimpur, Dist. – Nadia, West Bengal | ESTD: 1970
   </p>
   <h2 className="text-lg font-bold mt-2 uppercase underline text-black">
-    Annual Sports Meet – 2027 (Final Result Sheet)
+    Annual Sports Meet – {filteredResults[0]?.year || '2026'} (Final Result Sheet)
   </h2>
 </div>
 
@@ -284,13 +284,13 @@ export default function SportsSection({
           <p className="font-medium text-sm">কোনো খেলার ফলাফল পাওয়া যায়নি।</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredResults.map((ev) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-1 print:gap-2">
+         {filteredResults.map((ev) => (
             <div
               key={ev.id}
               className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition"
             >
-              <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-start justify-between gap-2">
+              <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-start justify-between gap-2 print:px-2 print:py-1">
                 <div>
                   <h3 className="font-bold text-[#0F294A] text-base">
                     {ev.eventName}
@@ -330,49 +330,51 @@ export default function SportsSection({
                     }
                   }}
                   title="পুরো ইভেন্ট ডিলিট করুন"
-                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition cursor-pointer print:hidden"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-3 space-y-2">
+              <div className="p-3 space-y-2 print:p-1.5 print:space-y-0 print:grid print:grid-cols-2 print:gap-x-4 print:gap-y-1">
+
                 {(ev.winners || []).map((w, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50/70 border border-slate-100"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getBadgeStyle(
-                            w.position
-                          )}`}
-                        >
-                          {w.position}
-                        </span>
-                        <p className="font-semibold text-sm text-slate-800 truncate">
-                          {w.name}
+                                     <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50/70 border border-slate-100 print:p-1 print:px-2 print:rounded-none print:border-x-0 print:border-t-0 print:bg-transparent"
+                    >
+                      <div className="min-w-0 print:flex print:items-center print:gap-2 print:flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getBadgeStyle(
+                              w.position
+                            )}`}
+                          >
+                            {w.position}
+                          </span>
+                          <p className="font-semibold text-sm text-slate-800 truncate print:text-xs">
+                            {w.name}
+                          </p>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 pl-1 print:mt-0 print:pl-0 print:text-slate-700">
+                          <span className="hidden print:inline">— </span>
+                          {w.isExStudent
+                            ? `Ex-Student${
+                                w.admissionYear
+                                  ? ` (Batch: ${w.admissionYear})`
+                                  : ''
+                              }`
+                            : `Class: ${w.studentClass} | Sec: ${
+                                w.section || 'A'
+                              } | Roll: ${w.rollNo || '-'}`}
                         </p>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 pl-1">
-                        {w.isExStudent
-                          ? `Ex-Student${
-                              w.admissionYear
-                                ? ` (Batch: ${w.admissionYear})`
-                                : ''
-                            }`
-                          : `Class: ${w.studentClass} | Sec: ${
-                              w.section || 'A'
-                            } | Roll: ${w.rollNo || '-'}`}
-                      </p>
-                    </div>
 
                     <button
                       onClick={() =>
                         setCertTarget({ winner: w, eventInfo: ev })
                       }
-                      className="flex items-center gap-1 bg-white hover:bg-[#0F294A] hover:text-white text-[#0F294A] border border-[#0F294A]/30 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0"
+                      className="flex items-center gap-1 bg-white hover:bg-[#0F294A] hover:text-white text-[#0F294A] border border-[#0F294A]/30 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 print:hidden"
                     >
                       <Award className="w-3.5 h-3.5" />
                       Certificate
@@ -398,7 +400,7 @@ export default function SportsSection({
                             { winners: updatedWinners }
                           );
                         }}
-                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer shrink-0"
+                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer shrink-0 print:hidden"
                       >
                         ✓ Approve
                       </button>
@@ -434,7 +436,7 @@ export default function SportsSection({
                         }
                       }}
                       title="ডিলিট করুন"
-                      className="p-1.5 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition cursor-pointer shrink-0"
+                      className="p-1.5 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition cursor-pointer shrink-0 print:hidden"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
