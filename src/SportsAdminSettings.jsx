@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 const DEFAULT_GROUPS = [
-   'Under-12 Boys (V)',
+  'Under-12 Boys (V)',
   'Under-12 Girls (V)',
   'Under-14 Boys (VI-VII)',
   'Under-14 Girls (VI-VII)',
@@ -22,6 +22,7 @@ const DEFAULT_GROUPS = [
   'Ex-Students (Boys)',
   'Ex-Students (Girls)',
 ];
+
 const DEFAULT_EVENTS = [
   '100m Race',
   '200m Race',
@@ -37,13 +38,12 @@ const DEFAULT_EVENTS = [
 ];
 
 export default function SportsAdminSettings({ db, appId }) {
-   const [config, setConfig] = useState({
+  const [config, setConfig] = useState({
     fieldEntryEnabled: true,
     fieldPin: '2026',
     autoApprove: true,
     eventDate: new Date().toISOString().split('T')[0],
   });
-
 
   const [signatures, setSignatures] = useState({
     sig1Title: 'Sports Convener',
@@ -298,19 +298,18 @@ export default function SportsAdminSettings({ db, appId }) {
           />
         </div>
         <div>
-  <label className="block text-xs font-semibold text-slate-600 mb-1">
-    খেলার ডিফল্ট তারিখ (Default Date)
-  </label>
-  <input
-    type="date"
-    value={config.eventDate || ''}
-    onChange={(e) =>
-      setConfig({ ...config, eventDate: e.target.value })
-    }
-    className="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold bg-white"
-  />
-</div>
-
+          <label className="block text-xs font-semibold text-slate-600 mb-1">
+            খেলার ডিফল্ট তারিখ (Default Date)
+          </label>
+          <input
+            type="date"
+            value={config.eventDate || ''}
+            onChange={(e) =>
+              setConfig({ ...config, eventDate: e.target.value })
+            }
+            className="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold bg-white"
+          />
+        </div>
 
         <div className="flex items-center gap-2">
           <input
