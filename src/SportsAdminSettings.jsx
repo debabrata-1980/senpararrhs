@@ -1,6 +1,39 @@
 import React, { useState, useEffect } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { Save, Upload, Lock, PenTool, CheckCircle2 } from 'lucide-react';
+import {
+  Save,
+  Upload,
+  Lock,
+  PenTool,
+  CheckCircle2,
+  Trophy,
+  Plus,
+} from 'lucide-react';
+
+const DEFAULT_GROUPS = [
+  'Under-12 Boys (V)',
+  'Under-12 Girls (V)',
+  'Under-14 Boys (VI-VII)',
+  'Under-14 Girls (VI-VII)',
+  'Under-17 Boys (VIII-X)',
+  'Under-17 Girls (VIII-X)',
+  'Ex-Students (Boys)',
+  'Ex-Students (Girls)',
+];
+
+const DEFAULT_EVENTS = [
+  '100m Race',
+  '200m Race',
+  '400m Race',
+  '800m Race',
+  'Long Jump',
+  'High Jump',
+  'Shot Put',
+  'Spoon Race',
+  'Skipping',
+  'Needle & Thread',
+  'Musical Chair',
+];
 
 export default function SportsAdminSettings({ db, appId }) {
   const [config, setConfig] = useState({
@@ -17,6 +50,12 @@ export default function SportsAdminSettings({ db, appId }) {
     sig3Title: 'Teacher-in-Charge',
     sig3Url: '',
   });
+
+  // গ্রুপ অনুযায়ী নির্দিষ্ট খেলার স্টেট
+  const [groupEvents, setGroupEvents] = useState({});
+  const [selectedGroup, setSelectedGroup] = useState(DEFAULT_GROUPS[0]);
+  const [allEvents, setAllEvents] = useState(DEFAULT_EVENTS);
+  const [newEventName, setNewEventName] = useState('');
 
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -54,9 +93,34 @@ export default function SportsAdminSettings({ db, appId }) {
       }
     );
 
+    const unsubGroupEvents = onSnapshot(
+      doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_settings',
+        'groupEvents'
+      ),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setGroupEvents(data);
+          // আগে সেভ করা কোনো কাস্টম খেলা থাকলে লিস্টে যোগ করে নেওয়া
+          const savedAll = new Set(DEFAULT_EVENTS);
+          Object.values(data).forEach((arr) => {
+            if (Array.isArray(arr)) arr.forEach((ev) => savedAll.add(ev));
+          });
+          setAllEvents(Array.from(savedAll));
+        }
+      }
+    );
+
     return () => {
       unsubConfig();
       unsubSig();
+      unsubGroupEvents();
     };
   }, [db, appId]);
 
@@ -69,6 +133,36 @@ export default function SportsAdminSettings({ db, appId }) {
       setSignatures((prev) => ({ ...prev, [key]: ev.target.result }));
     };
     reader.readAsDataURL(file);
+  };
+
+  // গ্রুপের জন্য খেলা টিক / আনটিক করা
+  const handleToggleGroupEvent = (eventName) => {
+    setGroupEvents((prev) => {
+      const current = Array.isArray(prev[selectedGroup])
+        ? prev[selectedGroup]
+        : [];
+      const updated = current.includes(eventName)
+        ? current.filter((ev) => ev !== eventName)
+        : [...current, eventName];
+      return { ...prev, [selectedGroup]: updated };
+    });
+  };
+
+  // নতুন খেলার নাম যোগ করা
+  const handleAddNewEvent = () => {
+    const trimmed = newEventName.trim();
+    if (!trimmed) return;
+    if (!allEvents.includes(trimmed)) {
+      setAllEvents((prev) => [...prev, trimmed]);
+    }
+    setGroupEvents((prev) => {
+      const current = Array.isArray(prev[selectedGroup])
+        ? prev[selectedGroup]
+        : [];
+      if (current.includes(trimmed)) return prev;
+      return { ...prev, [selectedGroup]: [...current, trimmed] };
+    });
+    setNewEventName('');
   };
 
   const handleSaveAll = async () => {
@@ -99,13 +193,54 @@ export default function SportsAdminSettings({ db, appId }) {
         signatures,
         { merge: true }
       );
-      setSavedMsg('সেটিংস ও ৩টি স্বাক্ষর সফলভাবে সেভ হয়েছে!');
+      await setDoc(
+        doc(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'sports_settings',
+          'groupEvents'
+        ),
+        groupEvents,
+        { merge: true }
+      );
+      setSavedMsg('সেটিংস, ৩টি স্বাক্ষর ও গ্রুপ-ওয়াইজ খেলা সফলভাবে সেভ হয়েছে!');
       setTimeout(() => setSavedMsg(''), 3000);
     } catch (err) {
       console.error(err);
       alert('সেভ করতে সমস্যা হয়েছে!');
     }
   };
+
+  // 👇 এখানে নতুন ফাংশনটি বসান
+  const handleSaveGroupEvents = async () => {
+    try {
+      await setDoc(
+        doc(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'sports_settings',
+          'groupEvents'
+        ),
+        groupEvents,
+        { merge: true }
+      );
+      setSavedMsg('গ্রুপ-ওয়াইজ খেলার তালিকা সফলভাবে সেভ হয়েছে!');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch (err) {
+      console.error(err);
+      alert('সেভ করতে সমস্যা হয়েছে!');
+    }
+  };
+
+  const currentGroupList = Array.isArray(groupEvents[selectedGroup])
+    ? groupEvents[selectedGroup]
+    : [];
 
   return (
     <div className="space-y-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -133,7 +268,7 @@ export default function SportsAdminSettings({ db, appId }) {
         <div className="flex items-center gap-2">
           <Lock className="w-4 h-4 text-[#0F294A]" />
           <label className="text-sm font-semibold text-slate-700">
-             Teacher Entry(Reg & Field):
+            Teacher Entry(Reg & Field):
           </label>
           <input
             type="checkbox"
@@ -243,6 +378,97 @@ export default function SportsAdminSettings({ db, appId }) {
             </label>
           </div>
         ))}
+      </div>
+
+      {/* গ্রুপ অনুযায়ী নির্দিষ্ট খেলা সেট করা (নতুন সেকশন) */}
+      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+          <h3 className="text-sm font-bold text-[#0F294A] flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-[#C9A24B]" />
+            গ্রুপ অনুযায়ী খেলা নির্দিষ্ট করুন (Group-wise Events)
+          </h3>
+          <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
+            সিলেক্ট করা হয়েছে: {currentGroupList.length}টি খেলা
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="sm:w-1/2">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              গ্রুপ / বিভাগ নির্বাচন করুন
+            </label>
+            <select
+              value={selectedGroup}
+              onChange={(e) => setSelectedGroup(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white text-[#0F294A]"
+            >
+              {DEFAULT_GROUPS.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:w-1/2">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              নতুন খেলার নাম যোগ করুন (ঐচ্ছিক)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newEventName}
+                onChange={(e) => setNewEventName(e.target.value)}
+                placeholder="যেমন: Ball Throw"
+                className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddNewEvent}
+                className="bg-[#0F294A] hover:bg-[#1a3e6e] text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" /> যোগ করুন
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+          {allEvents.map((ev) => {
+            const isChecked = currentGroupList.includes(ev);
+            return (
+              <label
+                key={ev}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold cursor-pointer transition ${
+                  isChecked
+                    ? 'bg-blue-50 border-blue-400 text-[#0F294A]'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => handleToggleGroupEvent(ev)}
+                  className="w-4 h-4 accent-[#0F294A] cursor-pointer"
+                />
+                <span className="truncate">{ev}</span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200">
+          <p className="text-[11px] text-slate-500">
+            * এতে স্বাক্ষর বা পিন সেটিংসে কোনো পরিবর্তন হবে না।
+          </p>
+          <button
+            type="button"
+            onClick={handleSaveGroupEvents}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Save className="w-4 h-4" /> Save Group Events
+          </button>
+        </div>
       </div>
     </div>
   );
