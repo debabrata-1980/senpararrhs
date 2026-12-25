@@ -5,6 +5,7 @@ import {
   setDoc,
   onSnapshot,
   serverTimestamp,
+  deleteDoc,
 } from 'firebase/firestore';
 import {
   Lock,
@@ -21,6 +22,7 @@ import {
   X,
   Plus,
   Hash,
+  Trash2,
 } from 'lucide-react';
 
 // নিরাপদ Firestore Document ID তৈরির ফাংশন
@@ -346,6 +348,63 @@ export default function SportsFieldEntry({
   const hasAnyWinner = Boolean(
     winners['1st'] || winners['2nd'] || winners['3rd']
   );
+  // চেক করা: এই বছর + ইভেন্ট + গ্রুপের রেজাল্ট আগে থেকেই সেভ করা আছে কি না
+  const existingResultForSelection = useMemo(() => {
+    if (!eventName || !group) return null;
+    const targetYr = String(year || '').trim();
+    const targetEv = String(eventName).trim().toLowerCase();
+    const targetGrp = String(group).trim().toLowerCase();
+
+    return (
+      resultsList.find(
+        (r) =>
+          (!r.year || String(r.year).trim() === targetYr) &&
+          String(r.eventName || '')
+            .trim()
+            .toLowerCase() === targetEv &&
+          String(r.group || '')
+            .trim()
+            .toLowerCase() === targetGrp &&
+          Array.isArray(r.winners) &&
+          r.winners.length > 0
+      ) || null
+    );
+  }, [resultsList, year, eventName, group]);
+
+  // যদি আগে থেকেই রেজাল্ট থাকে এবং Edit Mode না হয়, তবে নতুন এন্ট্রি LOCK থাকবে
+  const isEventAlreadyLocked = Boolean(
+    existingResultForSelection && !editingDocId
+  );
+
+  // রেজাল্ট ডিলিট করার ফাংশন
+  const handleDeleteResult = async (res) => {
+    if (
+      !window.confirm(
+        `"${res.eventName} (${res.group})"-এর রেজাল্টটি মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+    try {
+      await deleteDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'sports_results', res.id)
+      );
+      if (editingDocId === res.id) {
+        setEditingDocId(null);
+        setWinners({ '1st': null, '2nd': null, '3rd': null });
+      }
+      setStatusMsg({
+        type: 'success',
+        text: `ডিলিট হয়েছে: ${res.eventName} (${res.group})`,
+      });
+    } catch (err) {
+      console.error(err);
+      setStatusMsg({
+        type: 'error',
+        text: 'ডিলিট করতে সমস্যা হয়েছে!',
+      });
+    }
+  };
 
   // ভুল করে ইভেন্ট/গ্রুপ বদলালে সতর্কবার্তা
   const handleEventChange = (nextEvent) => {
@@ -869,6 +928,22 @@ export default function SportsFieldEntry({
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
         <div className="z-30 bg-blue-50 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
+          {isEventAlreadyLocked && (
+            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
+              </span>
+              <button
+                type="button"
+                onClick={() => loadResultForEdit(existingResultForSelection)}
+                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+              >
+                Edit Mode-এ খুলুন
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
               {eventName} • {group}
@@ -920,6 +995,21 @@ export default function SportsFieldEntry({
               );
             })}
           </div>
+          {isEventAlreadyLocked && (
+            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
+              </span>
+              <button
+                type="button"
+                onClick={() => loadResultForEdit(existingResultForSelection)}
+                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+              >
+                Edit Mode-এ খুলুন
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-0.5">
             <button
@@ -931,7 +1021,7 @@ export default function SportsFieldEntry({
             </button>
             <button
               type="button"
-              disabled={!hasAnyWinner || saving}
+              disabled={!hasAnyWinner || saving || isEventAlreadyLocked}
               onClick={() => setShowConfirmModal(true)}
               className="w-full sm:w-auto sm:min-w-[260px] mx-auto px-8 py-2.5 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
             >
@@ -1213,14 +1303,24 @@ export default function SportsFieldEntry({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => loadResultForEdit(res)}
-                  className="self-end sm:self-center px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit
-                </button>
+                <div className="self-end sm:self-center flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => loadResultForEdit(res)}
+                    className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteResult(res)}
+                    className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
+                    title="Delete Result"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
