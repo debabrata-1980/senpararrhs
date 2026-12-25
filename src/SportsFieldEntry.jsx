@@ -928,21 +928,13 @@ export default function SportsFieldEntry({
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
         <div className="z-30 bg-blue-50 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
-          {isEventAlreadyLocked && (
-            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
-              </span>
-              <button
-                type="button"
-                onClick={() => loadResultForEdit(existingResultForSelection)}
-                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
-              >
-                Edit Mode-এ খুলুন
-              </button>
+                    {isEventAlreadyLocked && (
+            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
             </div>
           )}
+
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
@@ -995,21 +987,7 @@ export default function SportsFieldEntry({
               );
             })}
           </div>
-          {isEventAlreadyLocked && (
-            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
-              </span>
-              <button
-                type="button"
-                onClick={() => loadResultForEdit(existingResultForSelection)}
-                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
-              >
-                Edit Mode-এ খুলুন
-              </button>
-            </div>
-          )}
+         
 
           <div className="flex items-center gap-2 pt-0.5">
             <button
