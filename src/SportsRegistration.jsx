@@ -24,12 +24,12 @@ import {
 const DEFAULT_GROUPS = [
   'Under-12 Boys (V)',
   'Under-12 Girls (V)',
-  'Under-14 Boys (VI-VIII)',
-  'Under-14 Girls (VI-VIII)',
-  'Under-17 Boys (IX-X)',
-  'Under-17 Girls (IX-X)',
-  'Open / HS Boys (XI-XII)',
-  'Open / HS Girls (XI-XII)',
+  'Under-14 Boys (VI-VII)',
+  'Under-14 Girls (VI-VII)',
+  'Under-17 Boys (VIII-X(NEW))',
+  'Under-17 Girls (VIII-X(NEW))',
+  'Under-19 Boys (X(OLD)-XII)',
+  'Under-19 Girls (X(OLD)-XII)',
   'Ex-Students (Boys)',
   'Ex-Students (Girls)',
 ];
