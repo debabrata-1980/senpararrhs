@@ -34,16 +34,16 @@ const sanitizeId = (str) =>
     .replace(/^_+|_+$/g, '');
 
 const DEFAULT_GROUPS = [
-  'Under-12 Boys (V)',
+   'Under-12 Boys (V)',
   'Under-12 Girls (V)',
   'Under-14 Boys (VI-VII)',
   'Under-14 Girls (VI-VII)',
-  'Under-17 Boys (VIII-IX)',
-  'Under-17 Girls (VIII-IX)',
-  'Under-19 Boys (X-XII)',
-  'Under-19 Girls (X-XII)',
-  'Ex-Students (Alumni)',
-];
+  'Under-17 Boys (VIII-X(NEW))',
+  'Under-17 Girls (VIII-X(NEW))',
+  'Under-19 Boys (X(OLD)-XII)',
+  'Under-19 Girls (X(OLD)-XII)',
+  'Ex-Students (Boys)',
+  'Ex-Students (Girls)',
 
 const DEFAULT_EVENTS = [
   '100m Race',
