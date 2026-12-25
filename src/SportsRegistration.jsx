@@ -66,7 +66,7 @@ export default function SportsRegistration({
   const [pinVerified, setPinVerified] = useState(!isTeacherMode);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
-     const [teacherPin, setTeacherPin] = useState('2026');
+  const [teacherPin, setTeacherPin] = useState('2026');
 
   useEffect(() => {
     if (!db || !appId) return;
@@ -90,11 +90,17 @@ export default function SportsRegistration({
     return () => unsub();
   }, [db, appId]);
 
-
   // Firestore থেকে সেটিংসের পিন (fieldPin) লোড করা
   useEffect(() => {
     if (!db || !appId) return;
-    const settingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'sports_settings'); // যদি কালেকশনের নাম অন্য হয় তবে সেটি বসাবেন
+    const settingsCol = collection(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_settings'
+    ); // যদি কালেকশনের নাম অন্য হয় তবে সেটি বসাবেন
     const unsub = onSnapshot(settingsCol, (snap) => {
       snap.forEach((docSnap) => {
         const data = docSnap.data();
@@ -105,7 +111,6 @@ export default function SportsRegistration({
     });
     return () => unsub();
   }, [db, appId]);
-
 
   const [year, setYear] = useState(
     selectedSession
@@ -140,6 +145,8 @@ export default function SportsRegistration({
   const [filterEvent, setFilterEvent] = useState('ALL');
   const [saving, setSaving] = useState(false);
   const [liveExStudents, setLiveExStudents] = useState([]);
+  const [groupEventsMap, setGroupEventsMap] = useState({});
+  const [sportsResults, setSportsResults] = useState([]);
 
   useEffect(() => {
     if (selectedSession) {
@@ -189,6 +196,64 @@ export default function SportsRegistration({
     });
     return () => unsub();
   }, [db, appId]);
+
+  // অ্যাডমিন প্যানেল থেকে গ্রুপ-ওয়াইজ খেলা লাইভ লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_settings',
+        'groupEvents'
+      ),
+      (snap) => {
+        if (snap.exists()) setGroupEventsMap(snap.data() || {});
+      }
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ফিল্ড এন্ট্রির রেজাল্ট লাইভ লোড করা (সম্পন্ন খেলা অটো-লক করার জন্য)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const resRef = collection(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_results'
+    );
+    const unsub = onSnapshot(resRef, (snap) => {
+      setSportsResults(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+    return () => unsub();
+  }, [db, appId]);
+
+  // চেক করা: এই গ্রুপে এই খেলার রেজাল্ট হয়ে গেছে কি না
+  const isEventLocked = (eventName) => {
+    if (!selectedGroup) return false;
+    return sportsResults.some(
+      (r) =>
+        String(r.year) === String(year) &&
+        r.group === selectedGroup &&
+        r.eventName === eventName &&
+        Array.isArray(r.winners) &&
+        r.winners.length > 0
+    );
+  };
+
+  // সিলেক্ট করা গ্রুপের জন্য অনুমোদিত খেলার তালিকা
+  const allowedEventsForGroup = useMemo(() => {
+    if (!selectedGroup) return [];
+    const mapped = groupEventsMap[selectedGroup];
+    if (Array.isArray(mapped) && mapped.length > 0) return mapped;
+    return events;
+  }, [selectedGroup, groupEventsMap, events]);
 
   // Firebase থেকে Ex-Students তালিকা লাইভ লোড করা
   useEffect(() => {
@@ -247,8 +312,7 @@ export default function SportsRegistration({
     return `${name}_${roll}`;
   };
 
-  const getStudentRoll = (s) =>
-    s?.roll || s?.rollNo || s?.rollNumber || '';
+  const getStudentRoll = (s) => s?.roll || s?.rollNo || s?.rollNumber || '';
 
   // ক্লাস / ব্যাচ লিস্ট
   const classOptions = useMemo(() => {
@@ -314,7 +378,6 @@ export default function SportsRegistration({
     }
   }, [searchTerm, filteredSourceStudents]);
 
-  
   // ক্লাস ও Boys/Girls অনুযায়ী গ্রুপ অটো-সিলেক্ট করার ফাংশন
   const autoSelectGroup = (cls, type, gender) => {
     if (!gender) return '';
@@ -326,7 +389,9 @@ export default function SportsRegistration({
       );
       return match || '';
     }
-    const c = String(cls || '').trim().toUpperCase();
+    const c = String(cls || '')
+      .trim()
+      .toUpperCase();
     const gLower = gender.toLowerCase();
 
     if (c === 'V' || c === '5') {
@@ -412,25 +477,33 @@ export default function SportsRegistration({
       }
     }
   };
-const handleDeleteEntry = async () => {
-  if (!editingDocId) return;
-  const ok = window.confirm('আপনি কি নিশ্চিত যে এই ছাত্র/ছাত্রীর নামটি তালিকা থেকে পুরোপুরি মুছে ফেলতে চান?');
-  if (!ok) return;
-
-  try {
-    await deleteDoc(
-      doc(db, 'artifacts', appId, 'public', 'data', 'sports_registrations', editingDocId)
+  const handleDeleteEntry = async () => {
+    if (!editingDocId) return;
+    const ok = window.confirm(
+      'আপনি কি নিশ্চিত যে এই ছাত্র/ছাত্রীর নামটি তালিকা থেকে পুরোপুরি মুছে ফেলতে চান?'
     );
-    alert('সফলভাবে মুছে ফেলা হয়েছে।');
-    resetForm();
-      } catch (err) {
+    if (!ok) return;
+
+    try {
+      await deleteDoc(
+        doc(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'sports_participants',
+          editingDocId
+        )
+      );
+      alert('সফলভাবে মুছে ফেলা হয়েছে।');
+      resetForm();
+    } catch (err) {
       console.error(err);
       alert('মুছে ফেলতে সমস্যা হয়েছে: ' + (err?.message || err));
     }
+  };
 
-};
-
-  
   // যেকোনো রেজিস্টার্ড এন্ট্রি ফর্মে Edit করার জন্য লোড করা
   const loadRegistrationIntoForm = (reg) => {
     setStudentType(reg.studentType || 'current');
@@ -448,9 +521,12 @@ const handleDeleteEntry = async () => {
       setSelectedGender('Boys');
     }
 
-    const sourceList = reg.studentType === 'ex'
-      ? exStudents.length > 0 ? exStudents : liveExStudents
-      : students;
+    const sourceList =
+      reg.studentType === 'ex'
+        ? exStudents.length > 0
+          ? exStudents
+          : liveExStudents
+        : students;
     const foundStudent = sourceList.find(
       (s) => getStudentRefId(s) === reg.studentRefId
     );
@@ -502,7 +578,7 @@ const handleDeleteEntry = async () => {
   // ইউনিক ডকুমেন্ট ID ব্যবহার করে সেভ / আপডেট (কোনো ডুপ্লিকেট হবে না)
   const handleRegister = async (e) => {
     e.preventDefault();
-          if (!selectedStudent) {
+    if (!selectedStudent) {
       return alert('অনুগ্রহ করে একজন ছাত্র/ছাত্রী নির্বাচন করুন।');
     }
     if (!selectedGroup) {
@@ -512,14 +588,18 @@ const handleDeleteEntry = async () => {
       return alert('কমপক্ষে ১টি ইভেন্ট নির্বাচন করুন।');
     }
     if (studentType === 'current' && !String(bibNo || '').trim()) {
-      return alert('বর্তমান ছাত্র/ছাত্রীর ক্ষেত্রে চেস্ট/বিব নম্বর দেওয়া বাধ্যতামূলক!');
+      return alert(
+        'বর্তমান ছাত্র/ছাত্রীর ক্ষেত্রে চেস্ট/বিব নম্বর দেওয়া বাধ্যতামূলক!'
+      );
     }
-if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
+
+    if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
       return alert(
         `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
       );
     }
-  setSaving(true);
+
+    setSaving(true);
     try {
       const sId = getStudentRefId(selectedStudent);
       const docId = editingDocId || `${sanitizeId(year)}_${sanitizeId(sId)}`;
@@ -583,17 +663,15 @@ if (selectedEvents.length > MAX_EVENTS_PER_STUDENT) {
       setSaving(false);
     }
   };
-const resetForm = () => {
-  setEditingDocId(null);
-  setSelectedStudent(null); // <-- এই লাইনটি ড্রপডাউনকে একদম ফাঁকা করে দেবে
-  setSelectedGroup('');
-  setBibNo('');
-  setSelectedEvents([]);
-  setSearchTerm('');
-  setSelectedGender('');
-};
-
-
+  const resetForm = () => {
+    setEditingDocId(null);
+    setSelectedStudent(null); // <-- এই লাইনটি ড্রপডাউনকে একদম ফাঁকা করে দেবে
+    setSelectedGroup('');
+    setBibNo('');
+    setSelectedEvents([]);
+    setSearchTerm('');
+    setSelectedGender('');
+  };
 
   const handleDeleteReg = async (item) => {
     if (!window.confirm(`"${item.studentName}"-এর এন্ট্রিটি ডিলিট করতে চান?`))
@@ -624,9 +702,17 @@ const resetForm = () => {
     );
     if (!q) return currentYearRegs.slice(0, 15);
     return currentYearRegs.filter((r) => {
-      const nameMatch = String(r.studentName || '').toLowerCase().includes(q);
-      const bibMatch = String(r.bibNo || '').toLowerCase().includes(q);
-      const rollMatch = String(r.roll || '').toLowerCase() === q || String(r.roll || '').toLowerCase().includes(q);
+      const nameMatch = String(r.studentName || '')
+        .toLowerCase()
+        .includes(q);
+      const bibMatch = String(r.bibNo || '')
+        .toLowerCase()
+        .includes(q);
+      const rollMatch =
+        String(r.roll || '').toLowerCase() === q ||
+        String(r.roll || '')
+          .toLowerCase()
+          .includes(q);
       return nameMatch || bibMatch || rollMatch;
     });
   }, [registrations, year, editSearchQuery]);
@@ -692,7 +778,6 @@ const resetForm = () => {
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen print:min-h-0 print:bg-white print:p-0">
-
       {/* হেডার ব্যানার */}
       <div className="print:hidden bg-orange-600 text-white rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
         <div className="flex items-center gap-3">
@@ -802,7 +887,6 @@ const resetForm = () => {
             </button>
           </div>
         </div>
-
         {/* বছর, ক্লাস, সেকশন এবং সার্চ */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
@@ -873,77 +957,80 @@ const resetForm = () => {
             </div>
           </div>
         </div>
-
         {/* ছাত্র নির্বাচন ড্রপডাউন */}
         {!editingDocId && (
-         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
-            ছাত্র/ছাত্রী নির্বাচন করুন ({filteredSourceStudents.length} জন পাওয়া
-            গেছে)
-          </label>
-          <select
-            value={
-              selectedStudent
-                ? filteredSourceStudents.findIndex(
-                    (s) => getStudentRefId(s) === getStudentRefId(selectedStudent)
-                  )
-                : ''
-            }
-            onChange={(e) => {
-              const idx = e.target.value;
-              handleSelectStudentFromDropdown(
-                idx !== '' ? filteredSourceStudents[Number(idx)] : null
-              );
-            }}
-            className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
-          >
-            <option value="">-- তালিকা থেকে নির্বাচন করুন --</option>
-            {filteredSourceStudents.map((s, idx) => (
-              <option key={s.id || idx} value={idx}>
-                {s.name || s.studentName} |{' '}
-                {studentType === 'current'
-                  ? `Class: ${s.class || s.studentClass || '-'}${
-                      s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
-                    }, Roll: ${getStudentRoll(s) || '-'}`
-                  : `Batch: ${s.passingYear || s.batch || 'Ex-Student'}`}
-              </option>
-            ))}
-          </select>
-        </div>
-)}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              ছাত্র/ছাত্রী নির্বাচন করুন ({filteredSourceStudents.length} জন
+              পাওয়া গেছে)
+            </label>
+            <select
+              value={
+                selectedStudent
+                  ? filteredSourceStudents.findIndex(
+                      (s) =>
+                        getStudentRefId(s) === getStudentRefId(selectedStudent)
+                    )
+                  : ''
+              }
+              onChange={(e) => {
+                const idx = e.target.value;
+                handleSelectStudentFromDropdown(
+                  idx !== '' ? filteredSourceStudents[Number(idx)] : null
+                );
+              }}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+            >
+              <option value="">-- তালিকা থেকে নির্বাচন করুন --</option>
+              {filteredSourceStudents.map((s, idx) => (
+                <option key={s.id || idx} value={idx}>
+                  {s.name || s.studentName} |{' '}
+                  {studentType === 'current'
+                    ? `Class: ${s.class || s.studentClass || '-'}${
+                        s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
+                      }, Roll: ${getStudentRoll(s) || '-'}`
+                    : `Batch: ${s.passingYear || s.batch || 'Ex-Student'}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {/* Edit Mode সতর্কতা */}
         {editingDocId && (
           <div className="flex items-start justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-xl text-xs">
             <div className="flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <strong>{selectedStudent?.name || selectedStudent?.studentName}</strong> ইতিমধ্যেই এন্ট্রি করা আছে। নিচে কোনো পরিবর্তন করে <strong>"আপডেট করুন"</strong> বাটনে ক্লিক করলে আগের রেকর্ডটিই আপডেট হবে (ডুপ্লিকেট হবে না)।
+                <strong>
+                  {selectedStudent?.name || selectedStudent?.studentName}
+                </strong>{' '}
+                ইতিমধ্যেই এন্ট্রি করা আছে। নিচে কোনো পরিবর্তন করে{' '}
+                <strong>"আপডেট করুন"</strong> বাটনে ক্লিক করলে আগের রেকর্ডটিই
+                আপডেট হবে (ডুপ্লিকেট হবে না)।
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-  {/* বাতিল করুন বাটন */}
-  <button
-    type="button"
-    onClick={resetForm}
-    className="px-3 py-1.5 rounded-lg bg-green-500 hover:bg-green-700 border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-sm transition cursor-pointer"
-  >
-    বাতিল করুন
-  </button>
+              {/* বাতিল করুন বাটন */}
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-3 py-1.5 rounded-lg bg-green-500 hover:bg-green-700 border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold shadow-sm transition cursor-pointer"
+              >
+                বাতিল করুন
+              </button>
 
-  {/* মুছে ফেলুন (Delete) বাটন */}
-  <button
-    type="button"
-    onClick={handleDeleteEntry}
-    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-  >
-    <Trash2 className="w-3.5 h-3.5" />
-    মুছে ফেলুন
-  </button>
-</div>
-
+              {/* মুছে ফেলুন (Delete) বাটন */}
+              <button
+                type="button"
+                onClick={handleDeleteEntry}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                মুছে ফেলুন
+              </button>
+            </div>
           </div>
         )}
-
         {/* Boys/Girls, গ্রুপ এবং বিব নম্বর */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -1005,41 +1092,57 @@ const resetForm = () => {
             />
           </div>
         </div>
-
-        {/* ইভেন্ট চেকবক্স */}
+        {/* ইভেন্ট চেকবক্স (গ্রুপ-ওয়াইজ + অটো-লক) */}
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-2">
             ইভেন্ট নির্বাচন করুন (নির্বাচিত: {selectedEvents.length} /{' '}
             {MAX_EVENTS_PER_STUDENT})
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-            {events.map((ev) => {
-              const isChecked = selectedEvents.includes(ev);
-              const limitReached =
-                !isChecked && selectedEvents.length >= MAX_EVENTS_PER_STUDENT;
-              return (
-                <label
-                  key={ev}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${
-                    isChecked
-                      ? 'bg-orange-50 border-orange-500 text-orange-800 cursor-pointer'
-                      : limitReached
-                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled={limitReached}
-                    checked={isChecked}
-                    onChange={() => toggleEvent(ev)}
-                    className="accent-orange-600"
-                  />
-                  <span className="truncate">{ev}</span>
-                </label>
-              );
-            })}
-          </div>
+          {!selectedGroup ? (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              প্রথমে ওপরের ড্রপডাউন থেকে <strong>গ্রুপ / বিভাগ</strong> নির্বাচন
+              করুন।
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              {allowedEventsForGroup.map((ev) => {
+                const isChecked = selectedEvents.includes(ev);
+                const locked = isEventLocked(ev);
+                const limitReached =
+                  !isChecked && selectedEvents.length >= MAX_EVENTS_PER_STUDENT;
+                const isDisabled = locked || limitReached;
+
+                return (
+                  <label
+                    key={ev}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+                      locked
+                        ? 'bg-red-50/70 border-red-200 text-red-400 cursor-not-allowed'
+                        : isChecked
+                        ? 'bg-orange-50 border-orange-500 text-orange-800 cursor-pointer'
+                        : limitReached
+                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={isDisabled}
+                      checked={isChecked}
+                      onChange={() => toggleEvent(ev)}
+                      className="accent-orange-600"
+                    />
+                    <span className="truncate">{ev}</span>
+                    {locked && (
+                      <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 shrink-0">
+                        Locked
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <button
@@ -1136,11 +1239,11 @@ const resetForm = () => {
                   Class / Sec / Roll
                 </th>
                 {filterGroup === 'ALL' && (
-  <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
-)}
+                  <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
+                )}
 
                 <th className="border border-slate-300 px-2 py-2">
-                 {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
+                  {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
                 </th>
 
                 <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
@@ -1185,17 +1288,19 @@ const resetForm = () => {
                       {item.section ? ` - ${item.section}` : ''}
                       {item.roll ? ` (Roll: ${item.roll})` : ''}
                     </td>
-                   {filterGroup === 'ALL' && (
-  <td className="border border-slate-300 px-2 py-2">{item.group}</td>
-)}
-
-                   <td className="border border-slate-300 px-2 py-2 font-medium">
-                      {filterEvent === 'ALL'
-                       ? Array.isArray(item.events)
-                       ? item.events.join(', ')
-                         : ''
-                         : filterEvent}
+                    {filterGroup === 'ALL' && (
+                      <td className="border border-slate-300 px-2 py-2">
+                        {item.group}
                       </td>
+                    )}
+
+                    <td className="border border-slate-300 px-2 py-2 font-medium">
+                      {filterEvent === 'ALL'
+                        ? Array.isArray(item.events)
+                          ? item.events.join(', ')
+                          : ''
+                        : filterEvent}
+                    </td>
 
                     <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
                     {!isTeacherMode && (
