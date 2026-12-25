@@ -34,16 +34,16 @@ const sanitizeId = (str) =>
     .replace(/^_+|_+$/g, '');
 
 const DEFAULT_GROUPS = [
-   'Under-12 Boys (V)',
+  'Under-12 Boys (V)',
   'Under-12 Girls (V)',
   'Under-14 Boys (VI-VII)',
   'Under-14 Girls (VI-VII)',
-  'Under-17 Boys (VIII-X(NEW))',
-  'Under-17 Girls (VIII-X(NEW))',
-  'Under-19 Boys (X(OLD)-XII)',
-  'Under-19 Girls (X(OLD)-XII)',
-  'Ex-Students (Boys)',
-  'Ex-Students (Girls)',
+  'Under-17 Boys (VIII-IX)',
+  'Under-17 Girls (VIII-IX)',
+  'Under-19 Boys (X-XII)',
+  'Under-19 Girls (X-XII)',
+  'Ex-Students (Alumni)',
+];
 
 const DEFAULT_EVENTS = [
   '100m Race',
@@ -141,14 +141,13 @@ export default function SportsFieldEntry({
         'config'
       ),
       (snap) => {
-               if (snap.exists()) {
+        if (snap.exists()) {
           const data = snap.data();
           setSettings((prev) => ({ ...prev, ...data }));
           if (data.eventDate) {
             setEventDate(data.eventDate);
           }
         }
-
       },
       () => {}
     );
@@ -298,7 +297,11 @@ export default function SportsFieldEntry({
   const sortedResults = useMemo(() => {
     const targetYr = String(year || '').trim();
     return resultsList
-      .filter((r) => !r.year || String(r.year).trim() === targetYr)
+      .filter((r) => {
+        const yearMatch = !r.year || String(r.year).trim() === targetYr;
+        const dateMatch = !eventDate || r.date === eventDate;
+        return yearMatch && dateMatch;
+      })
       .sort((a, b) => {
         const timeA =
           a.updatedAtMs ||
@@ -312,7 +315,7 @@ export default function SportsFieldEntry({
           0;
         return timeB - timeA;
       });
-  }, [resultsList, year]);
+  }, [resultsList, year, eventDate]);
 
   const filteredEditResults = useMemo(() => {
     const q = editSearchQuery.trim().toLowerCase();
@@ -477,17 +480,25 @@ export default function SportsFieldEntry({
     setShowSpotModal(true);
   };
 
-   // একই ব্যক্তি কি না তা regId অথবা (bibNo / নাম) দিয়ে চেক করা
+  // একই ব্যক্তি কি না তা regId অথবা (bibNo / নাম) দিয়ে চেক করা
   const isSameParticipant = (winnerObj, reg) => {
     if (!winnerObj || !reg) return false;
     if (winnerObj.regId && winnerObj.regId === reg.id) return true;
 
-    const wBib = String(winnerObj.bibNo || '').trim().toLowerCase();
-    const rBib = String(reg.bibNo || reg.chestNo || '').trim().toLowerCase();
+    const wBib = String(winnerObj.bibNo || '')
+      .trim()
+      .toLowerCase();
+    const rBib = String(reg.bibNo || reg.chestNo || '')
+      .trim()
+      .toLowerCase();
     if (wBib && rBib && wBib === rBib) return true;
 
-    const wName = String(winnerObj.name || '').trim().toLowerCase();
-    const rName = String(reg.studentName || reg.name || '').trim().toLowerCase();
+    const wName = String(winnerObj.name || '')
+      .trim()
+      .toLowerCase();
+    const rName = String(reg.studentName || reg.name || '')
+      .trim()
+      .toLowerCase();
     return Boolean(wName && rName && wName === rName);
   };
 
@@ -499,7 +510,6 @@ export default function SportsFieldEntry({
     }
     return null;
   };
-
 
   // ক্লিক করে পজিশন বসানো বা Toggle (বাতিল/বদল) করা
   const toggleWinnerFromReg = (pos, reg) => {
@@ -523,7 +533,7 @@ export default function SportsFieldEntry({
       isSpotEntry: false,
     };
 
-       setWinners((prev) => {
+    setWinners((prev) => {
       const next = { ...prev };
       const existingPos = ['1st', '2nd', '3rd'].find((p) =>
         isSameParticipant(prev[p], reg)
@@ -545,7 +555,6 @@ export default function SportsFieldEntry({
       next[pos] = winnerObj;
       return next;
     });
-
   };
 
   // Spot Entry ইনপুট আপডেট ও ছাত্র অটো-ফেচ
@@ -962,13 +971,12 @@ export default function SportsFieldEntry({
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
         <div className="z-30 bg-blue-50 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
-                    {isEventAlreadyLocked && (
+          {isEventAlreadyLocked && (
             <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 shrink-0" />
               এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
             </div>
           )}
-
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
@@ -1021,7 +1029,6 @@ export default function SportsFieldEntry({
               );
             })}
           </div>
-         
 
           <div className="flex items-center gap-2 pt-0.5">
             <button
@@ -1316,24 +1323,24 @@ export default function SportsFieldEntry({
                 </div>
 
                 {!isTeacherMode && (
-                <div className="self-end sm:self-center flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => loadResultForEdit(res)}
-                    className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteResult(res)}
-                    className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
-                    title="Delete Result"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                  <div className="self-end sm:self-center flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => loadResultForEdit(res)}
+                      className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteResult(res)}
+                      className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
+                      title="Delete Result"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
