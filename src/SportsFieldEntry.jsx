@@ -63,6 +63,7 @@ export default function SportsFieldEntry({
   students = [],
   exStudents = [],
   onBack,
+  isTeacherMode = false,
 }) {
   const baseCol = (colName) =>
     collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -1281,6 +1282,7 @@ export default function SportsFieldEntry({
                   </div>
                 </div>
 
+                {!isTeacherMode && (
                 <div className="self-end sm:self-center flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
@@ -1299,6 +1301,7 @@ export default function SportsFieldEntry({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                )}
               </div>
             ))}
           </div>
