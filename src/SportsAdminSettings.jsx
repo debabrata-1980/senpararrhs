@@ -21,7 +21,7 @@ const DEFAULT_GROUPS = [
   'Under-19 Girls (X(OLD)-XII)',
   'Ex-Students (Boys)',
   'Ex-Students (Girls)',
-]
+];
 const DEFAULT_EVENTS = [
   '100m Race',
   '200m Race',
