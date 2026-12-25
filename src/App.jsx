@@ -613,6 +613,7 @@ export default function App() {
             window.history.replaceState({}, '', window.location.pathname);
             setIsPublicFieldEntry(false);
           }}
+          isTeacherMode={true}
         />
       </div>
     );
