@@ -141,9 +141,14 @@ export default function SportsFieldEntry({
         'config'
       ),
       (snap) => {
-        if (snap.exists()) {
-          setSettings((prev) => ({ ...prev, ...snap.data() }));
+               if (snap.exists()) {
+          const data = snap.data();
+          setSettings((prev) => ({ ...prev, ...data }));
+          if (data.eventDate) {
+            setEventDate(data.eventDate);
+          }
         }
+
       },
       () => {}
     );
