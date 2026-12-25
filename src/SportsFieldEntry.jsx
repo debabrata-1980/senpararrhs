@@ -472,12 +472,29 @@ export default function SportsFieldEntry({
     setShowSpotModal(true);
   };
 
+   // একই ব্যক্তি কি না তা regId অথবা (bibNo / নাম) দিয়ে চেক করা
+  const isSameParticipant = (winnerObj, reg) => {
+    if (!winnerObj || !reg) return false;
+    if (winnerObj.regId && winnerObj.regId === reg.id) return true;
+
+    const wBib = String(winnerObj.bibNo || '').trim().toLowerCase();
+    const rBib = String(reg.bibNo || reg.chestNo || '').trim().toLowerCase();
+    if (wBib && rBib && wBib === rBib) return true;
+
+    const wName = String(winnerObj.name || '').trim().toLowerCase();
+    const rName = String(reg.studentName || reg.name || '').trim().toLowerCase();
+    return Boolean(wName && rName && wName === rName);
+  };
+
   const getAssignedPos = (regId) => {
+    const reg = eventParticipants.find((r) => r.id === regId);
     for (const pos of ['1st', '2nd', '3rd']) {
       if (winners[pos]?.regId === regId) return pos;
+      if (reg && isSameParticipant(winners[pos], reg)) return pos;
     }
     return null;
   };
+
 
   // ক্লিক করে পজিশন বসানো বা Toggle (বাতিল/বদল) করা
   const toggleWinnerFromReg = (pos, reg) => {
@@ -501,18 +518,29 @@ export default function SportsFieldEntry({
       isSpotEntry: false,
     };
 
-    setWinners((prev) => {
+       setWinners((prev) => {
       const next = { ...prev };
-      if (currentPos === pos) {
+      const existingPos = ['1st', '2nd', '3rd'].find((p) =>
+        isSameParticipant(prev[p], reg)
+      );
+
+      // একই পজিশনে আবার ক্লিক করলে বাতিল হবে
+      if (existingPos === pos) {
         next[pos] = null;
         return next;
       }
-      if (currentPos) {
-        next[currentPos] = null;
-      }
+
+      // অন্য পজিশনে আগে থেকে থাকলে সেটা মুছে নতুন পজিশনে বসবে
+      ['1st', '2nd', '3rd'].forEach((p) => {
+        if (isSameParticipant(next[p], reg)) {
+          next[p] = null;
+        }
+      });
+
       next[pos] = winnerObj;
       return next;
     });
+
   };
 
   // Spot Entry ইনপুট আপডেট ও ছাত্র অটো-ফেচ
