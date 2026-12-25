@@ -11,15 +11,16 @@ import {
 } from 'lucide-react';
 
 const DEFAULT_GROUPS = [
-  'Under-12 Boys (V)',
+   'Under-12 Boys (V)',
   'Under-12 Girls (V)',
   'Under-14 Boys (VI-VII)',
   'Under-14 Girls (VI-VII)',
-  'Under-17 Boys (VIII-X)',
-  'Under-17 Girls (VIII-X)',
+  'Under-17 Boys (VIII-X(NEW))',
+  'Under-17 Girls (VIII-X(NEW))',
+  'Under-19 Boys (X(OLD)-XII)',
+  'Under-19 Girls (X(OLD)-XII)',
   'Ex-Students (Boys)',
   'Ex-Students (Girls)',
-];
 
 const DEFAULT_EVENTS = [
   '100m Race',
