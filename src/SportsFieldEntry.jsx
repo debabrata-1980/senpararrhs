@@ -868,7 +868,7 @@ export default function SportsFieldEntry({
 
       {/* ২. Sticky Selected Winners Bar */}
       {eventName && (
-        <div className="sticky top-2 z-30 bg-blue-10 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
+        <div className="z-30 bg-blue-50 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
               {eventName} • {group}
