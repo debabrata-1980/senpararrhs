@@ -12,10 +12,9 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
-  initializeFirestore, 
-  persistentLocalCache, 
+  initializeFirestore,
+  persistentLocalCache,
   persistentMultipleTabManager,
-
   collection,
   doc,
   setDoc,
@@ -104,8 +103,8 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({
-    tabManager: persistentMultipleTabManager()
-  })
+    tabManager: persistentMultipleTabManager(),
+  }),
 });
 
 const appId = 'senpara-school-erp';
@@ -406,7 +405,8 @@ export default function App() {
       const stSess = s.session ? String(s.session).trim() : '2026';
       return (
         stSess === activeSession ||
-        stSess === formatSessionForClass(s.studentClass, activeSession)
+        stSess === formatSessionForClass(s.studentClass, activeSession) ||
+        stSess.includes(String(activeSession))
       );
     });
   }, [students, activeSession]);
@@ -645,6 +645,29 @@ export default function App() {
       { id: 'routine', label: '8. Class Routine', icon: Clock },
       { id: 'teacher_corner', label: '9. Teacher Corner (PIN)', icon: Users },
     ];
+    const isTeacherSportsFieldLink =
+      new URLSearchParams(window.location.search).get('mode') ===
+      'sports_field';
+
+    if (isTeacherSportsFieldLink) {
+      return (
+        <SportsFieldEntry
+          db={db}
+          appId={appId}
+          students={sessionFilteredStudents}
+          exStudents={[]}
+          selectedSession={
+            activeSession === 'All Sessions'
+              ? schoolInfo.session
+              : activeSession
+          }
+          isTeacherMode={true}
+          onBack={() => {
+            window.location.href = window.location.origin;
+          }}
+        />
+      );
+    }
 
     const isTeacherSportsRegLink =
       new URLSearchParams(window.location.search).get('mode') === 'sports_reg';
@@ -722,13 +745,13 @@ div[style*="z-index: 2147483647"],
 
         {/* Top Public Header (Clean with School Logo, Name & Staff/Admin Login Button) */}
         <header className="no-print bg-indigo-950 text-white sticky top-0 z-40 shadow-md">
-          <div className="max-w-full mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-full mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               {schoolInfo.logoUrl ? (
                 <img
                   src={schoolInfo.logoUrl}
                   alt="School Logo"
-                  className="w-12 h-12 rounded-xl bg-white p-1 object-contain shadow"
+                  className="w-10 h-10 rounded-xl bg-white p-1 object-contain shadow"
                 />
               ) : (
                 <div className="p-2.5 bg-amber-400 text-indigo-950 rounded-xl shadow">
@@ -748,7 +771,7 @@ div[style*="z-index: 2147483647"],
             <div className="flex items-center">
               <button
                 onClick={() => setShowAdminLogin(true)}
-                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs sm:text-sm font-extrabold shadow flex items-center gap-2 transition"
+                className="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs sm:text-sm font-extrabold shadow flex items-center gap-2 transition"
               >
                 <Lock className="w-4 h-4" />
                 <span>Staff / Admin Login</span>
@@ -795,7 +818,7 @@ div[style*="z-index: 2147483647"],
         </header>
 
         {/* Front Cover Photo Auto-Slideshow (Zero Flash Before Profile Loads) */}
-        <section className="no-print relative h-64 sm:h-88 w-full bg-indigo-950 overflow-hidden group">
+        <section className="no-print relative w-full h-64 sm:h-80 md:h-[420px] lg:h-[500px] overflow-hidden">
           {!profileLoaded ? (
             <div className="w-full h-full bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 flex items-center justify-center">
               <RefreshCw className="w-7 h-7 animate-spin text-amber-400/70" />
@@ -806,9 +829,10 @@ div[style*="z-index: 2147483647"],
                 key={idx}
                 src={slideUrl}
                 alt={`${schoolInfo.name} Slide ${idx + 1}`}
-                className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
+                className={`absolute inset-0 w-full h-full object-cover object-[center_70%] contrast-[1.08] brightness-[1.05] saturate-[1.15] transition-opacity duration-700 ${
                   idx === safeSlideIdx ? 'opacity-100' : 'opacity-0'
                 }`}
+                style={{ imageRendering: '-webkit-optimize-contrast' }}
               />
             ))
           )}
