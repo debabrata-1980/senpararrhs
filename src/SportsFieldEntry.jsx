@@ -38,11 +38,12 @@ const DEFAULT_GROUPS = [
   'Under-12 Girls (V)',
   'Under-14 Boys (VI-VII)',
   'Under-14 Girls (VI-VII)',
-  'Under-17 Boys (VIII-IX)',
-  'Under-17 Girls (VIII-IX)',
-  'Under-19 Boys (X-XII)',
-  'Under-19 Girls (X-XII)',
-  'Ex-Students (Alumni)',
+  'Under-17 Boys (VIII-X(NEW))',
+  'Under-17 Girls (VIII-X(NEW))',
+  'Under-19 Boys (X(OLD)-XII)',
+  'Under-19 Girls (X(OLD)-XII)',
+  'Ex-Students (Boys)',
+  'Ex-Students (Girls)',
 ];
 
 const DEFAULT_EVENTS = [
@@ -76,7 +77,7 @@ export default function SportsFieldEntry({
     events: DEFAULT_EVENTS,
   });
   const [pinInput, setPinInput] = useState('');
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(!isTeacherMode);
   const [pinError, setPinError] = useState('');
 
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -810,8 +811,8 @@ export default function SportsFieldEntry({
               maxLength={6}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="PIN লিখুন (যেমন: 2026)"
-              className="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none"
+              placeholder="4 সংখ্যার PIN লিখুন"
+              className="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none placeholder:text-base placeholder:tracking-normal placeholder:font-medium"
             />
             {pinError && (
               <p className="text-xs text-red-600 font-medium">{pinError}</p>
@@ -823,7 +824,7 @@ export default function SportsFieldEntry({
               <Unlock className="w-4 h-4" />
               Unlock Form
             </button>
-            {onBack && (
+            {/* {onBack && (
               <button
                 type="button"
                 onClick={onBack}
@@ -831,7 +832,7 @@ export default function SportsFieldEntry({
               >
                 ← মূল পোর্টালে ফিরে যান
               </button>
-            )}
+            )} */}
           </form>
         </div>
       </div>
@@ -847,7 +848,7 @@ export default function SportsFieldEntry({
             <button
               type="button"
               onClick={onBack}
-              className="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+              className="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg text-xl font-semibold cursor-pointer shrink-0"
             >
               ← Back
             </button>
@@ -856,10 +857,10 @@ export default function SportsFieldEntry({
             <Trophy className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-sm sm:text-base text-white truncate">
+            <h1 className="font-bold text-xl sm:text-2xl tracking-wide leading-tight text-white truncate">
               Field Result Entry
             </h1>
-            <p className="text-[11px] text-orange-50 truncate">
+            <p className="text-bold text-orange-50 truncate">
               Senpara Radharani High School (H.S.)
             </p>
           </div>
@@ -882,6 +883,22 @@ export default function SportsFieldEntry({
             <Lock className="w-3.5 h-3.5 text-[#C9A24B]" />
             Lock
           </button>
+          {!isTeacherMode && (
+            <button
+              type="button"
+              onClick={() => {
+                const shareUrl = `${window.location.origin}/?mode=sports_field`;
+                const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Field Entry Link:\n${shareUrl}`;
+                window.open(
+                  `https://wa.me/?text=${encodeURIComponent(msg)}`,
+                  '_blank'
+                );
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              Share on WhatsApp
+            </button>
+          )}
         </div>
       </div>
 
@@ -1247,11 +1264,11 @@ export default function SportsFieldEntry({
 
       {/* ৫. নিচে সাম্প্রতিক ফলাফল তালিকা (নতুনগুলো ওপরে) */}
       <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <div className="flex items-center justify-between border-b pb-2">
-          <h3 className="font-bold text-sm text-[#0F294A]">
+        <div className="flex flex-col items-center justify-center bg-pink-100 border border-red-400 pb-2 gap-0.5">
+          <h3 className="font-bold text-xl text-center text-[#0F294A] mt-3">
             সাম্প্রতিক ফলাফল তালিকা ({sortedResults.length}টি)
           </h3>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[18px] font-bold  text-slate-900">
             নতুন এন্ট্রিগুলো সবার ওপরে
           </span>
         </div>
@@ -1477,6 +1494,13 @@ export default function SportsFieldEntry({
                         ex.passingYear ||
                         ex.batch ||
                         '';
+                      const exFather =
+                        ex.exFatherName ||
+                        ex.fatherName ||
+                        ex.fathersName ||
+                        ex.guardianName ||
+                        '';
+
                       return (
                         <button
                           key={ex.id}
@@ -1492,14 +1516,23 @@ export default function SportsFieldEntry({
                           }}
                           className="w-full text-left px-3 py-2 hover:bg-orange-50 border-b last:border-b-0 border-slate-100 text-xs cursor-pointer"
                         >
-                          <span className="font-bold text-slate-800">
-                            {exNm}
-                          </span>
-                          {exYr && (
-                            <span className="ml-2 text-slate-500">
-                              ({exYr})
-                            </span>
-                          )}
+                          <div className="flex flex-col text-left">
+                            <div>
+                              <span className="font-bold text-slate-800">
+                                {exNm}
+                              </span>
+                              {exYr && (
+                                <span className="ml-2 text-slate-500 text-[11px]">
+                                  ({exYr})
+                                </span>
+                              )}
+                            </div>
+                            {exFather && (
+                              <span className="text-[11px] text-slate-500">
+                                পিতা: {exFather}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       );
                     })}

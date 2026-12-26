@@ -379,7 +379,7 @@ export default function SportsRegistration({
   }, [searchTerm, filteredSourceStudents]);
 
   // ক্লাস ও Boys/Girls অনুযায়ী গ্রুপ অটো-সিলেক্ট করার ফাংশন
-  const autoSelectGroup = (cls, type, gender) => {
+  const autoSelectGroup = (cls, type, gender, section = '') => {
     if (!gender) return '';
     if (type === 'ex') {
       const match = groups.find(
@@ -393,6 +393,7 @@ export default function SportsRegistration({
       .trim()
       .toUpperCase();
     const gLower = gender.toLowerCase();
+    const secUpper = String(section || '').toUpperCase();
 
     if (c === 'V' || c === '5') {
       return (
@@ -401,20 +402,29 @@ export default function SportsRegistration({
         ) || ''
       );
     }
-    if (['VI', 'VII', 'VIII', '6', '7', '8'].includes(c)) {
+    if (['VI', 'VII', '6', '7'].includes(c)) {
       return (
         groups.find(
           (g) => g.includes('14') && g.toLowerCase().includes(gLower)
         ) || ''
       );
     }
-    if (['IX', 'X', '9', '10'].includes(c)) {
+    if (['VIII', 'IX', 'X', '8', '9', '10'].includes(c)) {
+      // Class X এবং সেকশনে OLD থাকলে Under-19 সিলেক্ট হবে
+      if ((c === 'X' || c === '10') && secUpper.includes('OLD')) {
+        return (
+          groups.find(
+            (g) => g.includes('19') && g.toLowerCase().includes(gLower)
+          ) || ''
+        );
+      }
       return (
         groups.find(
           (g) => g.includes('17') && g.toLowerCase().includes(gLower)
         ) || ''
       );
     }
+
     if (['XI', 'XII', '11', '12'].includes(c)) {
       return (
         groups.find(
@@ -556,7 +566,15 @@ export default function SportsRegistration({
         studentType === 'current'
           ? selectedStudent.class || selectedStudent.studentClass
           : '';
-      const suggested = autoSelectGroup(cls, studentType, gender);
+      const sec =
+        studentType === 'current'
+          ? selectedStudent.section ||
+            selectedStudent.sec ||
+            selectedSection ||
+            ''
+          : '';
+      const suggested = autoSelectGroup(cls, studentType, gender, sec);
+
       if (suggested) setSelectedGroup(suggested);
     }
   };
@@ -656,6 +674,8 @@ export default function SportsRegistration({
       setBibNo('');
       setSearchTerm('');
       setSelectedGender('');
+      setSelectedSection('');
+      setSelectedGroup('');
     } catch (err) {
       console.error(err);
       alert('সেভ করতে সমস্যা হয়েছে!');
@@ -911,10 +931,16 @@ export default function SportsRegistration({
               onChange={(e) => {
                 setSelectedClass(e.target.value);
                 setSelectedSection('');
+                setSearchTerm('');
+                setSelectedStudent(null);
+                setSelectedGender('');
+                setSelectedGroup('');
+                setBibNo('');
+                setSelectedEvents([]);
               }}
               className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
             >
-              <option value="">-- সব দেখান --</option>
+              <option value="">-- শ্রেণি নির্বাচন করুন --</option>
               {classOptions.map((cls) => (
                 <option key={cls} value={cls}>
                   {cls}
@@ -929,10 +955,20 @@ export default function SportsRegistration({
               </label>
               <select
                 value={selectedSection}
-                onChange={(e) => setSelectedSection(e.target.value)}
-                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+                onChange={(e) => {
+                  setSelectedSection(e.target.value);
+                  setSearchTerm('');
+                  setSelectedStudent(null);
+                  setSelectedGender('');
+                  setSelectedGroup('');
+                  setBibNo('');
+                  setSelectedEvents([]);
+                }}
+                disabled={!selectedClass}
+                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
               >
-                <option value="">-- সব সেকশন --</option>
+                <option value="">-- সেকশন নির্বাচন করুন --</option>
+
                 {sectionOptions.map((sec) => (
                   <option key={sec} value={sec}>
                     {sec}
@@ -952,7 +988,12 @@ export default function SportsRegistration({
                 placeholder="Search student..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+                disabled={
+                  studentType === 'current'
+                    ? !selectedClass || !selectedSection
+                    : !selectedClass
+                }
+                className="w-full pl-9 pr-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
               />
             </div>
           </div>
@@ -979,7 +1020,12 @@ export default function SportsRegistration({
                   idx !== '' ? filteredSourceStudents[Number(idx)] : null
                 );
               }}
-              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+              disabled={
+                studentType === 'current'
+                  ? !selectedClass || !selectedSection
+                  : !selectedClass
+              }
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
             >
               <option value="">-- তালিকা থেকে নির্বাচন করুন --</option>
               {filteredSourceStudents.map((s, idx) => (
@@ -989,7 +1035,11 @@ export default function SportsRegistration({
                     ? `Class: ${s.class || s.studentClass || '-'}${
                         s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
                       }, Roll: ${getStudentRoll(s) || '-'}`
-                    : `Batch: ${s.passingYear || s.batch || 'Ex-Student'}`}
+                    : `Batch: ${
+                        s.passingYear || s.batch || 'Ex-Student'
+                      } | পিতা: ${
+                        s.fatherName || s.fathersName || s.guardianName || '-'
+                      }`}
                 </option>
               ))}
             </select>
@@ -1040,8 +1090,9 @@ export default function SportsRegistration({
             <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
               <button
                 type="button"
+                disabled={!selectedStudent}
                 onClick={() => handleGenderChange('Boys')}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   selectedGender === 'Boys'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-200'
@@ -1049,10 +1100,12 @@ export default function SportsRegistration({
               >
                 Boys (ছেলে)
               </button>
+
               <button
                 type="button"
+                disabled={!selectedStudent}
                 onClick={() => handleGenderChange('Girls')}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   selectedGender === 'Girls'
                     ? 'bg-pink-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-200'
@@ -1069,7 +1122,8 @@ export default function SportsRegistration({
             <select
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
-              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+              disabled={!selectedStudent || !selectedGender}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
             >
               <option value="">-- গ্রুপ নির্বাচন করুন --</option>
               {groups.map((g) => (
@@ -1081,14 +1135,15 @@ export default function SportsRegistration({
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              চেস্ট / বিব নম্বর (ঐচ্ছিক)
+              চেস্ট / বিব নম্বর <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               placeholder="যেমন: 101"
               value={bibNo}
               onChange={(e) => setBibNo(e.target.value)}
-              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+              disabled={!selectedStudent || !selectedGender || !selectedGroup}
+              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
             />
           </div>
         </div>

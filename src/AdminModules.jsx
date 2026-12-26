@@ -110,6 +110,7 @@ export function formatSessionForClass(cls, sessionStr) {
 }
 
 export function getSectionsForClass(cls) {
+  if (cls === 'X') return ['A', 'A-OLD'];
   return ['V', 'VI', 'VII', 'VIII', 'IX'].includes(cls) ? ['A', 'B'] : ['A'];
 }
 
@@ -1800,6 +1801,7 @@ export function StudentsModule({
               <option value="ALL">All Sec</option>
               <option value="A">Sec A</option>
               <option value="B">Sec B</option>
+              <option value="A-OLD">Sec A-OLD</option>
             </select>
           </div>
         </div>
@@ -2024,6 +2026,36 @@ export function StudentPromotionModule({
       `${list.length} students promoted to Class ${targetClass} (${formattedTargetSess})!`
     );
   };
+  const handleMoveXToOld = async () => {
+    const list = sourceStudents.filter((s) => selectedIds[s.id] !== false);
+    if (!list.length) return showToast('Select students first', 'error');
+
+    const confirmMove = window.confirm(
+      `মোট ${list.length} জন ছাত্রকে Sec A-OLD-এ সরানো হবে। আপনি কি নিশ্চিত?`
+    );
+    if (!confirmMove) return;
+
+    try {
+      const colRef = collection(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'students'
+      );
+      for (const st of list) {
+        await updateDoc(doc(colRef, st.id), {
+          section: 'A-OLD',
+          session: toSession,
+        });
+      }
+      showToast(`${list.length} জন ছাত্রকে Sec A-OLD-এ সরানো হয়েছে!`);
+    } catch (err) {
+      console.error(err);
+      showToast('আপডেট করতে সমস্যা হয়েছে', 'error');
+    }
+  };
 
   return (
     <div className="bg-white p-6 rounded-2xl border space-y-4">
@@ -2062,6 +2094,15 @@ export function StudentPromotionModule({
             placeholder="Next Session"
             className="w-24 px-2 py-1.5 border rounded text-xs font-bold"
           />
+          {fromClass === 'X' && fromSection === 'A' && (
+            <button
+              type="button"
+              onClick={handleMoveXToOld}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
+            >
+              Move X-A → X-A-OLD
+            </button>
+          )}
         </div>
       </div>
       <table className="w-full text-xs text-left border">
