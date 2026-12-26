@@ -1,0 +1,32 @@
+
+> vite-react-typescript-starter@0.0.0 build
+> vite build
+
+(node:69) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:69) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+vite v8.4.0 building client environment for production...
+transforming...
+(node:69) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✓ 2191 modules trendering chunks...
+✗ Build failed in 11.89s
+error during build:
+Build failed with 2 errors:
+
+[MISSING_EXPORT] "ExportHubModule" is not exported by "src/AdminModules.jsx".
+ - Missing export in src/App.jsx at 1106..1121
+
+[MISSING_EXPORT] "StaffSettingsModule" is not exported by "src/AdminModules.jsx".
+ - Missing export in src/App.jsx at 1123..1142
+
+    at aggregateBindingErrorsIntoJsError (file:///home/projects/vitejs-vite-8edkgaed/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:130:18)
+    at Module.unwrapBindingResult (file:///home/projects/vitejs-vite-8edkgaed/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:98:128)
+    at #build (file:///home/projects/vitejs-vite-8edkgaed/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:136:46)
+    at async buildEnvironment (file:///home/projects/vitejs-vite-8edkgaed/node_modules/vite/dist/node/chunks/node.js:35501:66)
+    at async Object.build (file:///home/projects/vitejs-vite-8edkgaed/node_modules/vite/dist/node/chunks/node.js:35937:19)
+    at async Object.buildApp (file:///home/projects/vitejs-vite-8edkgaed/node_modules/vite/dist/node/chunks/node.js:35934:153)
+    at async CAC.eval (file:///home/projects/vitejs-vite-8edkgaed/node_modules/vite/dist/node/cli.js:1047:3) {
+  errors: [Getter/Setter]
+}

@@ -1,0 +1,1704 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  collection,
+  doc,
+  setDoc,
+  onSnapshot,
+  serverTimestamp,
+  deleteDoc,
+} from 'firebase/firestore';
+import {
+  Lock,
+  Unlock,
+  CheckCircle2,
+  AlertCircle,
+  Trophy,
+  Save,
+  UserSearch,
+  RefreshCw,
+  Users,
+  Search,
+  Edit3,
+  X,
+  Plus,
+  Hash,
+  Trash2,
+} from 'lucide-react';
+
+// নিরাপদ Firestore Document ID তৈরির ফাংশন
+const sanitizeId = (str) =>
+  String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const DEFAULT_GROUPS = [
+  'Under-12 Boys (V)',
+  'Under-12 Girls (V)',
+  'Under-14 Boys (VI-VII)',
+  'Under-14 Girls (VI-VII)',
+  'Under-17 Boys (VIII-X(NEW))',
+  'Under-17 Girls (VIII-X(NEW))',
+  'Under-19 Boys (X(OLD)-XII)',
+  'Under-19 Girls (X(OLD)-XII)',
+  'Ex-Students (Boys)',
+  'Ex-Students (Girls)',
+];
+
+const DEFAULT_EVENTS = [
+  '100m Race',
+  '200m Race',
+  '400m Race',
+  '800m Race',
+  'Long Jump',
+  'High Jump',
+  'Shot Put',
+  'Musical Chair',
+  'Slow Cycling',
+];
+
+export default function SportsFieldEntry({
+  db,
+  appId,
+  students = [],
+  exStudents = [],
+  onBack,
+  isTeacherMode = false,
+}) {
+  const baseCol = (colName) =>
+    collection(db, 'artifacts', appId, 'public', 'data', colName);
+
+  const [settings, setSettings] = useState({
+    fieldEntryEnabled: true,
+    fieldPin: '2026',
+    autoApprove: true,
+    groups: DEFAULT_GROUPS,
+    events: DEFAULT_EVENTS,
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [isUnlocked, setIsUnlocked] = useState(!isTeacherMode);
+  const [pinError, setPinError] = useState('');
+
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [eventName, setEventName] = useState('');
+  const [group, setGroup] = useState('');
+  const [eventDate, setEventDate] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+
+  // Firebase লাইভ ডেটা
+  const [registrations, setRegistrations] = useState([]);
+  const [liveExStudents, setLiveExStudents] = useState([]);
+  const [resultsList, setResultsList] = useState([]);
+
+  // সার্চ, Quick Bib ও মডাল স্টেট
+  const [participantSearch, setParticipantSearch] = useState('');
+  const [quickBibInput, setQuickBibInput] = useState('');
+  const [editingDocId, setEditingDocId] = useState(null);
+  const [showEditSearchModal, setShowEditSearchModal] = useState(false);
+  const [editSearchQuery, setEditSearchQuery] = useState('');
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+
+  // Spot Entry / ম্যানুয়াল মডাল
+  const [showSpotModal, setShowSpotModal] = useState(false);
+  const [spotPos, setSpotPos] = useState('1st');
+  const [spotData, setSpotData] = useState({
+    isExStudent: false,
+    studentClass: 'V',
+    section: 'A',
+    rollNo: '',
+    bibNo: '',
+    admissionYear: '',
+    name: '',
+    found: false,
+  });
+  const [showSpotExSuggest, setShowSpotExSuggest] = useState(false);
+
+  const [winners, setWinners] = useState({
+    '1st': null,
+    '2nd': null,
+    '3rd': null,
+  });
+
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState(null);
+
+  const isExGroupSelected = String(group || '')
+    .toLowerCase()
+    .includes('ex-student');
+
+  // ১. সেটিংস লাইভ লোড (sports_settings/config)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_settings',
+        'config'
+      ),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setSettings((prev) => ({ ...prev, ...data }));
+          if (data.eventDate) {
+            setEventDate(data.eventDate);
+          }
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ২. SportsRegistration-এর গ্রুপ ও ইভেন্ট লিস্ট লাইভ সিঙ্ক (sports_config/lists)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      doc(db, 'artifacts', appId, 'public', 'data', 'sports_config', 'lists'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setSettings((prev) => ({
+            ...prev,
+            groups:
+              Array.isArray(data.groups) && data.groups.length > 0
+                ? data.groups
+                : prev.groups,
+            events:
+              Array.isArray(data.events) && data.events.length > 0
+                ? data.events
+                : prev.events,
+          }));
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ৩. রেজিস্ট্রেশন লাইভ লোড
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      baseCol('sports_participants'),
+      (snap) => {
+        setRegistrations(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ৪. Ex-Students লাইভ লোড
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      baseCol('exStudents'),
+      (snap) => {
+        setLiveExStudents(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  // ৫. রেজাল্ট লাইভ লোড
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsub = onSnapshot(
+      baseCol('sports_results'),
+      (snap) => {
+        setResultsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [db, appId]);
+
+  const activeExStudents =
+    Array.isArray(exStudents) && exStudents.length > 0
+      ? exStudents
+      : liveExStudents;
+
+  const groups =
+    Array.isArray(settings.groups) && settings.groups.length > 0
+      ? settings.groups
+      : DEFAULT_GROUPS;
+  const EVENT_OPTIONS =
+    Array.isArray(settings.events) && settings.events.length > 0
+      ? settings.events
+      : DEFAULT_EVENTS;
+
+  // নির্বাচিত ইভেন্ট ও গ্রুপের সব রেজিস্টার্ড তালিকা (Quick Bib-এর জন্য)
+  const eventParticipants = useMemo(() => {
+    if (!eventName) return [];
+    const targetEv = String(eventName).trim().toLowerCase();
+    const targetGrp = String(group || '')
+      .trim()
+      .toLowerCase();
+    const targetYr = String(year || '').trim();
+
+    return registrations
+      .filter((r) => {
+        const yearMatch = !r.year || String(r.year).trim() === targetYr;
+        const groupMatch =
+          !targetGrp ||
+          String(r.group || '')
+            .trim()
+            .toLowerCase() === targetGrp;
+        const eventsList = Array.isArray(r.events) ? r.events : [];
+        const eventMatch = eventsList.some(
+          (ev) => String(ev).trim().toLowerCase() === targetEv
+        );
+        return yearMatch && groupMatch && eventMatch;
+      })
+      .sort((a, b) =>
+        String(a.bibNo || a.chestNo || a.studentName || '').localeCompare(
+          String(b.bibNo || b.chestNo || b.studentName || ''),
+          undefined,
+          { numeric: true }
+        )
+      );
+  }, [registrations, year, group, eventName]);
+
+  // সার্চ ফিল্টার করা তালিকা (নিচের লম্বা তালিকার জন্য)
+  const matchedParticipants = useMemo(() => {
+    const q = participantSearch.trim().toLowerCase();
+    if (!q) return eventParticipants;
+    return eventParticipants.filter((r) => {
+      const nm = String(r.studentName || r.name || '').toLowerCase();
+      const bib = String(r.bibNo || r.chestNo || '').toLowerCase();
+      const roll = String(r.rollNo || r.roll || '').toLowerCase();
+      return nm.includes(q) || bib.includes(q) || roll === q;
+    });
+  }, [eventParticipants, participantSearch]);
+
+  // Strict Bib Match: শুধু bibNo/chestNo দিয়েই মিল খুঁজবে, রোল নম্বর দিয়ে নয়
+  const quickBibMatch = useMemo(() => {
+    const targetBib = String(quickBibInput || '')
+      .trim()
+      .toLowerCase();
+    if (!targetBib || !eventName) return null;
+    return (
+      eventParticipants.find(
+        (r) =>
+          String(r.bibNo || r.chestNo || '')
+            .trim()
+            .toLowerCase() === targetBib
+      ) || null
+    );
+  }, [quickBibInput, eventName, eventParticipants]);
+
+  // রিসেন্ট রেজাল্ট তালিকা (নতুনগুলো ওপরে)
+  const sortedResults = useMemo(() => {
+    const targetYr = String(year || '').trim();
+    return resultsList
+      .filter((r) => {
+        const yearMatch = !r.year || String(r.year).trim() === targetYr;
+        const dateMatch = !eventDate || r.date === eventDate;
+        return yearMatch && dateMatch;
+      })
+      .sort((a, b) => {
+        const timeA =
+          a.updatedAtMs ||
+          a.updatedAt?.toMillis?.() ||
+          a.createdAt?.toMillis?.() ||
+          0;
+        const timeB =
+          b.updatedAtMs ||
+          b.updatedAt?.toMillis?.() ||
+          b.createdAt?.toMillis?.() ||
+          0;
+        return timeB - timeA;
+      });
+  }, [resultsList, year, eventDate]);
+
+  const filteredEditResults = useMemo(() => {
+    const q = editSearchQuery.trim().toLowerCase();
+    if (!q) return sortedResults.slice(0, 15);
+    return sortedResults.filter((r) => {
+      const evMatch = String(r.eventName || '')
+        .toLowerCase()
+        .includes(q);
+      const grpMatch = String(r.group || '')
+        .toLowerCase()
+        .includes(q);
+      const winnerMatch =
+        Array.isArray(r.winners) &&
+        r.winners.some((w) =>
+          String(w.name || '')
+            .toLowerCase()
+            .includes(q)
+        );
+      return evMatch || grpMatch || winnerMatch;
+    });
+  }, [sortedResults, editSearchQuery]);
+
+  // Ex-Student সাজেশন ফিল্টার (Spot Entry-র জন্য)
+  const spotExSuggestions = useMemo(() => {
+    if (!spotData.isExStudent) return [];
+    const q = String(spotData.name || '')
+      .trim()
+      .toLowerCase();
+    if (q.length < 2) return [];
+    return activeExStudents
+      .filter((ex) =>
+        String(ex.exName || ex.name || ex.studentName || '')
+          .toLowerCase()
+          .includes(q)
+      )
+      .slice(0, 6);
+  }, [activeExStudents, spotData.isExStudent, spotData.name]);
+
+  const hasAnyWinner = Boolean(
+    winners['1st'] || winners['2nd'] || winners['3rd']
+  );
+  // চেক করা: এই বছর + ইভেন্ট + গ্রুপের রেজাল্ট আগে থেকেই সেভ করা আছে কি না
+  const existingResultForSelection = useMemo(() => {
+    if (!eventName || !group) return null;
+    const targetYr = String(year || '').trim();
+    const targetEv = String(eventName).trim().toLowerCase();
+    const targetGrp = String(group).trim().toLowerCase();
+
+    return (
+      resultsList.find(
+        (r) =>
+          (!r.year || String(r.year).trim() === targetYr) &&
+          String(r.eventName || '')
+            .trim()
+            .toLowerCase() === targetEv &&
+          String(r.group || '')
+            .trim()
+            .toLowerCase() === targetGrp &&
+          Array.isArray(r.winners) &&
+          r.winners.length > 0
+      ) || null
+    );
+  }, [resultsList, year, eventName, group]);
+
+  // যদি আগে থেকেই রেজাল্ট থাকে এবং Edit Mode না হয়, তবে নতুন এন্ট্রি LOCK থাকবে
+  const isEventAlreadyLocked = Boolean(
+    existingResultForSelection && !editingDocId
+  );
+
+  // রেজাল্ট ডিলিট করার ফাংশন
+  const handleDeleteResult = async (res) => {
+    if (
+      !window.confirm(
+        `"${res.eventName} (${res.group})"-এর রেজাল্টটি মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+    try {
+      await deleteDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'sports_results', res.id)
+      );
+      if (editingDocId === res.id) {
+        setEditingDocId(null);
+        setWinners({ '1st': null, '2nd': null, '3rd': null });
+      }
+      setStatusMsg({
+        type: 'success',
+        text: `ডিলিট হয়েছে: ${res.eventName} (${res.group})`,
+      });
+    } catch (err) {
+      console.error(err);
+      setStatusMsg({
+        type: 'error',
+        text: 'ডিলিট করতে সমস্যা হয়েছে!',
+      });
+    }
+  };
+
+  // ভুল করে ইভেন্ট/গ্রুপ বদলালে সতর্কবার্তা
+  const handleEventChange = (nextEvent) => {
+    if (
+      hasAnyWinner &&
+      !editingDocId &&
+      !window.confirm(
+        'আপনি ইতিমধ্যেই বিজয়ী নির্বাচন করেছেন। ইভেন্ট বদলালে বর্তমান সিলেকশন মুছে যাবে—চালিয়ে যেতে চান?'
+      )
+    ) {
+      return;
+    }
+    setEventName(nextEvent);
+    setWinners({ '1st': null, '2nd': null, '3rd': null });
+    setEditingDocId(null);
+    setParticipantSearch('');
+    setQuickBibInput('');
+  };
+
+  const handleGroupChange = (nextGroup) => {
+    if (
+      hasAnyWinner &&
+      !editingDocId &&
+      !window.confirm(
+        'আপনি ইতিমধ্যেই বিজয়ী নির্বাচন করেছেন। গ্রুপ বদলালে বর্তমান সিলেকশন মুছে যাবে—চালিয়ে যেতে চান?'
+      )
+    ) {
+      return;
+    }
+    setGroup(nextGroup);
+    setWinners({ '1st': null, '2nd': null, '3rd': null });
+    setEditingDocId(null);
+    setParticipantSearch('');
+    setQuickBibInput('');
+  };
+
+  const handleUnlock = (e) => {
+    e.preventDefault();
+    if (!settings.fieldEntryEnabled) {
+      setPinError('মাঠ থেকে ফলাফল এন্ট্রি এখন বন্ধ (OFF) আছে।');
+      return;
+    }
+    if (pinInput.trim() === String(settings.fieldPin || '2026')) {
+      setIsUnlocked(true);
+      setPinError('');
+    } else {
+      setPinError('ভুল PIN! সঠিক ৪ সংখ্যার PIN দিন।');
+    }
+  };
+
+  const openSpotModal = () => {
+    setSpotPos(!winners['1st'] ? '1st' : !winners['2nd'] ? '2nd' : '3rd');
+    setSpotData({
+      isExStudent: isExGroupSelected,
+      studentClass: 'V',
+      section: 'A',
+      rollNo: '',
+      bibNo: '',
+      admissionYear: '',
+      name: '',
+      found: false,
+    });
+    setShowSpotExSuggest(false);
+    setShowSpotModal(true);
+  };
+
+  // একই ব্যক্তি কি না তা regId অথবা (bibNo / নাম) দিয়ে চেক করা
+  const isSameParticipant = (winnerObj, reg) => {
+    if (!winnerObj || !reg) return false;
+    if (winnerObj.regId && winnerObj.regId === reg.id) return true;
+
+    const wBib = String(winnerObj.bibNo || '')
+      .trim()
+      .toLowerCase();
+    const rBib = String(reg.bibNo || reg.chestNo || '')
+      .trim()
+      .toLowerCase();
+    if (wBib && rBib && wBib === rBib) return true;
+
+    const wName = String(winnerObj.name || '')
+      .trim()
+      .toLowerCase();
+    const rName = String(reg.studentName || reg.name || '')
+      .trim()
+      .toLowerCase();
+    return Boolean(wName && rName && wName === rName);
+  };
+
+  const getAssignedPos = (regId) => {
+    const reg = eventParticipants.find((r) => r.id === regId);
+    for (const pos of ['1st', '2nd', '3rd']) {
+      if (winners[pos]?.regId === regId) return pos;
+      if (reg && isSameParticipant(winners[pos], reg)) return pos;
+    }
+    return null;
+  };
+
+  // ক্লিক করে পজিশন বসানো বা Toggle (বাতিল/বদল) করা
+  const toggleWinnerFromReg = (pos, reg) => {
+    const currentPos = getAssignedPos(reg.id);
+    const isEx =
+      Boolean(reg.isExStudent) ||
+      reg.studentType === 'ex' ||
+      String(reg.studentClass || '').toLowerCase() === 'ex-student';
+
+    const winnerObj = {
+      regId: reg.id,
+      name: reg.studentName || reg.name || '',
+      bibNo: String(reg.bibNo || reg.chestNo || ''),
+      isExStudent: isEx,
+      studentClass: isEx ? 'Ex-Student' : reg.studentClass || '',
+      section: isEx ? '' : reg.section || 'A',
+      rollNo: isEx ? '' : String(reg.rollNo || reg.roll || ''),
+      admissionYear: isEx
+        ? String(reg.admissionYear || reg.passingYear || reg.batch || '')
+        : '',
+      isSpotEntry: false,
+    };
+
+    setWinners((prev) => {
+      const next = { ...prev };
+      const existingPos = ['1st', '2nd', '3rd'].find((p) =>
+        isSameParticipant(prev[p], reg)
+      );
+
+      // একই পজিশনে আবার ক্লিক করলে বাতিল হবে
+      if (existingPos === pos) {
+        next[pos] = null;
+        return next;
+      }
+
+      // অন্য পজিশনে আগে থেকে থাকলে সেটা মুছে নতুন পজিশনে বসবে
+      ['1st', '2nd', '3rd'].forEach((p) => {
+        if (isSameParticipant(next[p], reg)) {
+          next[p] = null;
+        }
+      });
+
+      next[pos] = winnerObj;
+      return next;
+    });
+  };
+
+  // Spot Entry ইনপুট আপডেট ও ছাত্র অটো-ফেচ
+  const updateSpotField = (field, value) => {
+    setSpotData((prev) => {
+      const updated = { ...prev, [field]: value };
+      if (!updated.isExStudent) {
+        const cls = String(updated.studentClass || '')
+          .trim()
+          .toLowerCase();
+        const sec = String(updated.section || 'A')
+          .trim()
+          .toLowerCase();
+        const roll = String(updated.rollNo || '').trim();
+        if (cls && roll) {
+          const match = students.find(
+            (s) =>
+              String(s.studentClass || s.class || '')
+                .trim()
+                .toLowerCase() === cls &&
+              String(s.section || s.sec || 'A')
+                .trim()
+                .toLowerCase() === sec &&
+              String(s.rollNo || s.roll || '').trim() === roll
+          );
+          if (match) {
+            updated.name =
+              match.name || match.studentName || match.fullName || '';
+            updated.found = true;
+          } else {
+            updated.found = false;
+          }
+        }
+      }
+      return updated;
+    });
+  };
+
+  const applySpotEntry = (e) => {
+    e.preventDefault();
+    if (!spotData.name.trim()) {
+      alert('ছাত্র/ছাত্রীর নাম লিখুন বা রোল দিয়ে অটো-ফেচ করুন।');
+      return;
+    }
+
+    const spotObj = {
+      regId: `spot_${sanitizeId(spotData.name)}_${sanitizeId(spotData.rollNo)}`,
+      name: spotData.name.trim(),
+      bibNo: spotData.bibNo.trim(),
+      isExStudent: Boolean(spotData.isExStudent),
+      studentClass: spotData.isExStudent ? 'Ex-Student' : spotData.studentClass,
+      section: spotData.isExStudent ? '' : spotData.section || 'A',
+      rollNo: spotData.isExStudent ? '' : String(spotData.rollNo || ''),
+      admissionYear: spotData.isExStudent
+        ? String(spotData.admissionYear || '')
+        : '',
+      isSpotEntry: true,
+    };
+
+    setWinners((prev) => ({ ...prev, [spotPos]: spotObj }));
+    setShowSpotModal(false);
+  };
+
+  // পুরনো রেজাল্ট Edit করার জন্য লোড করা
+  const loadResultForEdit = (res) => {
+    setEditingDocId(res.id);
+    if (res.year) setYear(String(res.year));
+    if (res.eventName) setEventName(res.eventName);
+    if (res.group) setGroup(res.group);
+    if (res.date) setEventDate(res.date);
+
+    const nextWinners = { '1st': null, '2nd': null, '3rd': null };
+    if (Array.isArray(res.winners)) {
+      res.winners.forEach((w) => {
+        const key = String(w.position || '').startsWith('1')
+          ? '1st'
+          : String(w.position || '').startsWith('2')
+          ? '2nd'
+          : String(w.position || '').startsWith('3')
+          ? '3rd'
+          : null;
+        if (key) {
+          nextWinners[key] = {
+            regId: w.regId || `edit_${key}_${sanitizeId(w.name)}`,
+            name: w.name || '',
+            bibNo: w.bibNo || '',
+            isExStudent: Boolean(w.isExStudent),
+            studentClass: w.isExStudent ? 'Ex-Student' : w.studentClass || '',
+            section: w.isExStudent ? '' : w.section || 'A',
+            rollNo: w.isExStudent ? '' : String(w.rollNo || ''),
+            admissionYear: w.isExStudent ? String(w.admissionYear || '') : '',
+            isSpotEntry: Boolean(w.isSpotEntry),
+          };
+        }
+      });
+    }
+    setWinners(nextWinners);
+    setShowEditSearchModal(false);
+    setEditSearchQuery('');
+    setStatusMsg({
+      type: 'success',
+      text: `Edit Mode: ${res.eventName} (${res.group})`,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Save কনফার্মেশন ও ডেটাবেস সেভ (Spot Entry অটো-সিঙ্কসহ)
+  const confirmAndSave = async () => {
+    setShowConfirmModal(false);
+    setSaving(true);
+    setStatusMsg(null);
+
+    const entries = ['1st', '2nd', '3rd']
+      .filter((pos) => winners[pos])
+      .map((pos) => {
+        const w = winners[pos];
+        return {
+          position:
+            pos === '1st'
+              ? '1st Place'
+              : pos === '2nd'
+              ? '2nd Place'
+              : '3rd Place',
+          name: w.name.trim(),
+          bibNo: w.bibNo || '',
+          isExStudent: Boolean(w.isExStudent),
+          studentClass: w.isExStudent ? 'Ex-Student' : w.studentClass,
+          section: w.isExStudent ? '' : w.section || 'A',
+          rollNo: w.isExStudent ? '' : String(w.rollNo || ''),
+          admissionYear: w.isExStudent ? String(w.admissionYear || '') : '',
+          isSpotEntry: Boolean(w.isSpotEntry),
+        };
+      });
+
+    try {
+      const docId =
+        editingDocId ||
+        `${sanitizeId(year)}_${sanitizeId(eventName)}_${sanitizeId(group)}`;
+      const resultRef = doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_results',
+        docId
+      );
+
+      await setDoc(
+        resultRef,
+        {
+          year: String(year),
+          eventName: eventName.trim(),
+          group,
+          date: eventDate,
+          winners: entries,
+          approved: Boolean(settings.autoApprove),
+          source: 'field_entry',
+          updatedAtMs: Date.now(),
+          updatedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      // যদি কোনো বিজয়ী Spot Entry হয়, তাকে অটোমেটিক sports_participants-এও যুক্ত করে দেওয়া
+      for (const entry of entries) {
+        if (entry.isSpotEntry) {
+          const sId = `${sanitizeId(entry.studentClass)}_${sanitizeId(
+            entry.section
+          )}_${sanitizeId(entry.rollNo || entry.name)}`;
+          const regDocId = `${sanitizeId(year)}_${sId}`;
+          const regRef = doc(
+            db,
+            'artifacts',
+            appId,
+            'public',
+            'data',
+            'sports_participants',
+            regDocId
+          );
+          const existing = registrations.find((r) => r.id === regDocId);
+          const prevEvents = Array.isArray(existing?.events)
+            ? existing.events
+            : [];
+          const mergedEvents = prevEvents.includes(eventName)
+            ? prevEvents
+            : [...prevEvents, eventName];
+
+          await setDoc(
+            regRef,
+            {
+              year: String(year),
+              studentRefId: sId,
+              studentType: entry.isExStudent ? 'ex' : 'current',
+              studentName: entry.name,
+              studentClass: entry.studentClass,
+              section: entry.section,
+              roll: entry.rollNo,
+              rollNo: entry.rollNo,
+              group,
+              events: mergedEvents,
+              bibNo: entry.bibNo || existing?.bibNo || '',
+              spotEntry: true,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        }
+      }
+
+      setStatusMsg({
+        type: 'success',
+        text: editingDocId
+          ? `আপডেট হয়েছে: ${eventName} (${group})`
+          : `সফলভাবে সেভ হয়েছে: ${eventName} (${group})`,
+      });
+      setEditingDocId(null);
+      setWinners({ '1st': null, '2nd': null, '3rd': null });
+      setParticipantSearch('');
+      setQuickBibInput('');
+      setEventName(''); // <-- এই লাইনটি ইভেন্ট ফাঁকা করে অংশগ্রহণকারীদের তালিকা সরিয়ে দেবে
+      setGroup('');
+    } catch (err) {
+      console.error(err);
+      setStatusMsg({
+        type: 'error',
+        text: 'সেভ করতে সমস্যা হয়েছে! ইন্টারনেট কানেকশন চেক করুন।',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isUnlocked) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-4 bg-slate-50">
+        <div className="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-slate-200 p-6 text-center">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[#0F294A] text-[#C9A24B] flex items-center justify-center mb-4">
+            <Lock className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-bold text-[#0F294A]">
+            Sports Field Entry
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 mb-5">
+            মাঠ থেকে সরাসরি ফলাফল এন্ট্রির জন্য ৪ সংখ্যার PIN দিন
+          </p>
+
+          <form onSubmit={handleUnlock} className="space-y-3">
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="4 সংখ্যার PIN লিখুন"
+              className="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0F294A] rounded-xl py-3 outline-none placeholder:text-base placeholder:tracking-normal placeholder:font-medium"
+            />
+            {pinError && (
+              <p className="text-xs text-red-600 font-medium">{pinError}</p>
+            )}
+            <button
+              type="submit"
+              className="w-full bg-[#0F294A] hover:bg-[#1a3e6e] text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Unlock className="w-4 h-4" />
+              Unlock Form
+            </button>
+            {/* {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-full text-xs text-slate-500 hover:text-slate-800 py-2 cursor-pointer"
+              >
+                ← মূল পোর্টালে ফিরে যান
+              </button>
+            )} */}
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 bg-slate-50 min-h-screen pb-16">
+      {/* হেডার */}
+      <div className="bg-orange-500 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2 shadow-md border border-[#C9A24B]/40">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg text-xl font-semibold cursor-pointer shrink-0"
+            >
+              ← Back
+            </button>
+          )}
+          <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/40 flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-bold text-xl sm:text-2xl tracking-wide leading-tight text-white truncate">
+              Field Result Entry
+            </h1>
+            <p className="text-bold text-orange-50 truncate">
+              Senpara Radharani High School (H.S.)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowEditSearchModal(true)}
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-white text-orange-700 hover:bg-orange-50 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            খুঁজুন / Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsUnlocked(false)}
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-semibold cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5 text-[#C9A24B]" />
+            Lock
+          </button>
+          {!isTeacherMode && (
+            <button
+              type="button"
+              onClick={() => {
+                const shareUrl = `${window.location.origin}/?mode=sports_field`;
+                const msg = `সেনপাড়া রাধারানী হাই স্কুল - Sports Field Entry Link:\n${shareUrl}`;
+                window.open(
+                  `https://wa.me/?text=${encodeURIComponent(msg)}`,
+                  '_blank'
+                );
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              Share on WhatsApp
+            </button>
+          )}
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div
+          className={`mb-3 p-3 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-medium ${
+            statusMsg.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-red-50 text-red-700 border border-red-200'
+          }`}
+        >
+          {statusMsg.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{statusMsg.text}</span>
+        </div>
+      )}
+
+      {/* ১. ইভেন্ট ও গ্রুপ নির্বাচন */}
+      <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 mb-3 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              সাল (Year)
+            </label>
+            <input
+              type="number"
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm outline-none focus:border-[#0F294A]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              তারিখ (Date)
+            </label>
+            <input
+              type="date"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm outline-none focus:border-[#0F294A]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              ইভেন্ট / খেলার নাম
+            </label>
+            <select
+              value={eventName}
+              onChange={(e) => handleEventChange(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:border-[#0F294A] font-medium"
+            >
+              <option value="">-- ইভেন্ট নির্বাচন করুন --</option>
+              {EVENT_OPTIONS.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              গ্রুপ / বিভাগ
+            </label>
+            <select
+              value={group}
+              onChange={(e) => handleGroupChange(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:border-[#0F294A] font-medium"
+            >
+              <option value="">-- গ্রুপ নির্বাচন করুন --</option>
+
+              {groups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* ২. Sticky Selected Winners Bar */}
+      {eventName && (
+        <div className="z-30 bg-blue-50 text-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-md mb-3 space-y-2.5 border-2 border-blue-400">
+          {isEventAlreadyLocked && (
+            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              এই খেলার রেজাল্ট ইতিমধ্যেই সেভ করা হয়ে গেছে (Locked)!
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm sm:text-base font-bold text-[#0F294A] truncate">
+              {eventName} • {group}
+            </span>
+            {editingDocId && (
+              <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-black font-bold shrink-0">
+                Edit Mode
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs sm:text-sm">
+            {[
+              { key: '1st', label: '🥇 1st' },
+              { key: '2nd', label: '🥈 2nd' },
+              { key: '3rd', label: '🥉 3rd' },
+            ].map(({ key, label }) => {
+              const w = winners[key];
+              return (
+                <div
+                  key={key}
+                  className={`rounded-xl px-3 border border-pink-600 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-1.5 ${
+                    w
+                      ? 'bg-emerald-50 border-2 border-emerald-400 text-slate-900'
+                      : 'bg-slate-50 border border-slate-200 text-slate-500'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs sm:text-sm text-[#0F294A]">
+                      {label}
+                    </div>
+                    <div className="truncate font-medium">
+                      {w ? `${w.bibNo ? `#${w.bibNo} ` : ''}${w.name}` : 'খালি'}
+                    </div>
+                  </div>
+                  {w && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setWinners((prev) => ({ ...prev, [key]: null }))
+                      }
+                      className="text-red-300 hover:text-red-100 p-0.5 cursor-pointer shrink-0"
+                      title="মুছে ফেলুন"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={openSpotModal}
+              className="px-3 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Spot Entry
+            </button>
+            <button
+              type="button"
+              disabled={!hasAnyWinner || saving || isEventAlreadyLocked}
+              onClick={() => setShowConfirmModal(true)}
+              className="w-full sm:w-auto sm:min-w-[260px] mx-auto px-8 py-2.5 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {saving ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              {editingDocId ? 'Update Result' : 'Save Result'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ৩. Quick Bib Entry (Strict Bib Match — রোল নম্বরের সাথে কখনো গুলোবে না) */}
+      {eventName && (
+        <div className="bg-amber-50 rounded-2xl p-3.5 shadow-sm border border-amber-200 mb-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+              <Hash className="w-4 h-4 text-amber-600" />
+              Quick Bib Entry (শুধু Bib No দিয়ে)
+            </label>
+            <span className="text-[10px] text-amber-700 font-medium">
+              Roll No এখানে কাজ করবে না
+            </span>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="Bib নম্বর লিখুন (যেমন: 110)"
+              value={quickBibInput}
+              onChange={(e) => setQuickBibInput(e.target.value)}
+              className="flex-1 px-3 py-2 bg-white border border-amber-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            {quickBibInput && (
+              <button
+                type="button"
+                onClick={() => setQuickBibInput('')}
+                className="px-2.5 bg-white border border-amber-200 rounded-xl text-xs text-amber-800 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {quickBibInput.trim() !== '' &&
+            (quickBibMatch ? (
+              <div className="bg-white rounded-xl p-2.5 border border-emerald-300 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                    <span className="text-emerald-700">
+                      [#{quickBibMatch.bibNo || quickBibMatch.chestNo}]
+                    </span>{' '}
+                    {quickBibMatch.studentName || quickBibMatch.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {quickBibMatch.isExStudent ||
+                    quickBibMatch.studentType === 'ex'
+                      ? 'Ex-Student'
+                      : `Class ${quickBibMatch.studentClass || '-'} | Sec ${
+                          quickBibMatch.section || 'A'
+                        } | Roll ${
+                          quickBibMatch.rollNo || quickBibMatch.roll || '-'
+                        }`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {['1st', '2nd', '3rd'].map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => {
+                        toggleWinnerFromReg(pos, quickBibMatch);
+                        setQuickBibInput('');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        pos === '1st'
+                          ? 'bg-amber-500 text-white'
+                          : pos === '2nd'
+                          ? 'bg-slate-600 text-white'
+                          : 'bg-orange-600 text-white'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-red-600 font-medium">
+                এই ইভেন্ট ও গ্রুপে #{quickBibInput} বিব নম্বরটি পাওয়া যায়নি।
+              </p>
+            ))}
+        </div>
+      )}
+
+      {/* ৪. Full-View অংশগ্রহণকারীদের তালিকা */}
+      {eventName && (
+        <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 mb-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+            <h3 className="font-bold text-sm text-[#0F294A] flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-blue-600" />
+              অংশগ্রহণকারীদের তালিকা ({matchedParticipants.length} জন)
+            </h3>
+            <span className="text-[11px] text-slate-500">
+              পজিশন বাটনে ক্লিক করে বসান / বাতিল করুন
+            </span>
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="বিব নম্বর, নাম বা রোল দিয়ে খুঁজুন..."
+              value={participantSearch}
+              onChange={(e) => setParticipantSearch(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:border-[#0F294A]"
+            />
+          </div>
+
+          {matchedParticipants.length === 0 ? (
+            <div className="text-center py-6 space-y-2">
+              <p className="text-xs text-slate-500">
+                এই ইভেন্ট ও গ্রুপে কোনো রেজিস্টার্ড নাম পাওয়া যায়নি।
+              </p>
+              <button
+                type="button"
+                onClick={openSpotModal}
+                className="px-4 py-2 bg-orange-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> নতুন / Spot Entry যোগ করুন
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {matchedParticipants.map((reg) => {
+                const assignedPos = getAssignedPos(reg.id);
+                return (
+                  <div
+                    key={reg.id}
+                    className={`rounded-xl p-2.5 border flex flex-wrap items-center justify-between gap-2 transition ${
+                      assignedPos
+                        ? 'bg-emerald-50 border-emerald-300'
+                        : 'bg-slate-50/70 border-slate-200'
+                    }`}
+                  >
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      {(reg.bibNo || reg.chestNo) && (
+                        <span className="px-2 py-1 rounded-lg bg-[#0F294A] text-white text-xs font-bold shrink-0">
+                          #{reg.bibNo || reg.chestNo}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                          {reg.studentName || reg.name}
+                          {assignedPos && (
+                            <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">
+                              ✓ {assignedPos}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {reg.isExStudent || reg.studentType === 'ex'
+                            ? 'Ex-Student'
+                            : `Class ${reg.studentClass || '-'} | Sec ${
+                                reg.section || 'A'
+                              } | Roll ${reg.rollNo || reg.roll || '-'}`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {['1st', '2nd', '3rd'].map((pos) => {
+                        const isSelected = assignedPos === pos;
+                        return (
+                          <button
+                            key={pos}
+                            type="button"
+                            onClick={() => toggleWinnerFromReg(pos, reg)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : pos === '1st'
+                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : pos === '2nd'
+                                ? 'bg-slate-200 text-slate-900 hover:bg-slate-300'
+                                : 'bg-orange-100 text-orange-900 hover:bg-orange-200'
+                            }`}
+                          >
+                            {pos}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ৫. নিচে সাম্প্রতিক ফলাফল তালিকা (নতুনগুলো ওপরে) */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div className="flex flex-col items-center justify-center bg-pink-100 border border-red-400 pb-2 gap-0.5">
+          <h3 className="font-bold text-xl text-center text-[#0F294A] mt-3">
+            সাম্প্রতিক ফলাফল তালিকা ({sortedResults.length}টি)
+          </h3>
+          <span className="text-[18px] font-bold  text-slate-900">
+            নতুন এন্ট্রিগুলো সবার ওপরে
+          </span>
+        </div>
+
+        {sortedResults.length === 0 ? (
+          <p className="text-xs text-slate-400 text-center py-4">
+            এখনো কোনো ফলাফল এন্ট্রি হয়নি।
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {sortedResults.map((res) => (
+              <div
+                key={res.id}
+                className="p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1 space-y-2">
+                  {/* ইভেন্ট নাম (Bold নেভি ব্লু) ও গ্রুপ নাম (হালকা নীল ব্যাজ) */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm sm:text-base font-bold text-[#0F294A]">
+                      {res.eventName}
+                    </span>
+                    <span className="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                      {res.group}
+                    </span>
+                  </div>
+
+                  {/* পজিশন ও নাম (আলাদা ব্যাজ ও মোবাইলে স্পষ্ট সাইজ) */}
+                  <div className="space-y-1.5">
+                    {Array.isArray(res.winners) &&
+                      res.winners.map((w, i) => (
+                        <div
+                          key={i}
+                          className="flex items-start sm:items-center gap-2"
+                        >
+                          <span
+                            className={`shrink-0 text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded ${
+                              w.position?.includes('1st')
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                : w.position?.includes('2nd')
+                                ? 'bg-slate-200 text-slate-800 border border-slate-300'
+                                : 'bg-orange-100 text-orange-900 border border-orange-300'
+                            }`}
+                          >
+                            {w.position?.replace(' Place', '')}
+                          </span>
+
+                          <div className="min-w-0 text-[13px] sm:text-sm leading-snug">
+                            <span className="font-bold text-slate-900">
+                              {w.bibNo ? `[#${w.bibNo}] ` : ''}
+                              {w.name}
+                            </span>{' '}
+                            <span className="text-[11px] sm:text-xs text-slate-500">
+                              {w.isExStudent
+                                ? ` (Ex-Student${
+                                    w.admissionYear
+                                      ? ` • ${w.admissionYear}`
+                                      : ''
+                                  })`
+                                : w.studentClass
+                                ? ` (${w.studentClass}${
+                                    w.section ? `-${w.section}` : ''
+                                  }${w.rollNo ? `, Roll: ${w.rollNo}` : ''})`
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                {!isTeacherMode && (
+                  <div className="self-end sm:self-center flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => loadResultForEdit(res)}
+                      className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteResult(res)}
+                      className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
+                      title="Delete Result"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Spot Entry / ম্যানুয়াল বিজয়ী যোগ করার Modal */}
+      {showSpotModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={applySpotEntry}
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3"
+          >
+            <div className="flex items-center justify-between border-b pb-2.5">
+              <h3 className="font-bold text-slate-800 text-sm">
+                Spot Entry / লিস্টে নেই এমন নাম যোগ করুন
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSpotModal(false)}
+                className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex gap-1.5">
+                {['1st', '2nd', '3rd'].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setSpotPos(p)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                      spotPos === p
+                        ? 'bg-[#0F294A] text-white'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={spotData.isExStudent}
+                  onChange={(e) => {
+                    updateSpotField('isExStudent', e.target.checked);
+                    setShowSpotExSuggest(false);
+                  }}
+                  className="accent-[#0F294A]"
+                />
+                Ex-Student
+              </label>
+            </div>
+
+            {!spotData.isExStudent ? (
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Class
+                  </label>
+                  <select
+                    value={spotData.studentClass}
+                    onChange={(e) =>
+                      updateSpotField('studentClass', e.target.value)
+                    }
+                    className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {['V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].map(
+                      (c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Sec
+                  </label>
+                  <select
+                    value={spotData.section}
+                    onChange={(e) => updateSpotField('section', e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {['A', 'B', 'C', 'D'].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Roll No
+                  </label>
+                  <input
+                    type="number"
+                    value={spotData.rollNo}
+                    onChange={(e) => updateSpotField('rollNo', e.target.value)}
+                    placeholder="Roll"
+                    className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="relative">
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Ex-Student নাম লিখুন
+                </label>
+                <input
+                  type="text"
+                  value={spotData.name}
+                  onFocus={() => setShowSpotExSuggest(true)}
+                  onChange={(e) => {
+                    updateSpotField('name', e.target.value);
+                    updateSpotField('found', false);
+                    setShowSpotExSuggest(true);
+                  }}
+                  placeholder="নামের ২টি অক্ষর লিখুন..."
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#0F294A]"
+                />
+                {showSpotExSuggest && spotExSuggestions.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">
+                    {spotExSuggestions.map((ex) => {
+                      const exNm = ex.exName || ex.name || ex.studentName || '';
+                      const exYr =
+                        ex.exAdmYear ||
+                        ex.admissionYear ||
+                        ex.passingYear ||
+                        ex.batch ||
+                        '';
+                      const exFather =
+                        ex.exFatherName ||
+                        ex.fatherName ||
+                        ex.fathersName ||
+                        ex.guardianName ||
+                        '';
+
+                      return (
+                        <button
+                          key={ex.id}
+                          type="button"
+                          onClick={() => {
+                            setSpotData((prev) => ({
+                              ...prev,
+                              name: exNm,
+                              admissionYear: String(exYr),
+                              found: true,
+                            }));
+                            setShowSpotExSuggest(false);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-orange-50 border-b last:border-b-0 border-slate-100 text-xs cursor-pointer"
+                        >
+                          <div className="flex flex-col text-left">
+                            <div>
+                              <span className="font-bold text-slate-800">
+                                {exNm}
+                              </span>
+                              {exYr && (
+                                <span className="ml-2 text-slate-500 text-[11px]">
+                                  ({exYr})
+                                </span>
+                              )}
+                            </div>
+                            {exFather && (
+                              <span className="text-[11px] text-slate-500">
+                                পিতা: {exFather}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label className="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-1">
+                  <span>নাম</span>
+                  {spotData.found && (
+                    <span className="text-emerald-600 flex items-center gap-0.5">
+                      <UserSearch className="w-3 h-3" /> অটো-ফেচ
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="text"
+                  value={spotData.name}
+                  onChange={(e) => updateSpotField('name', e.target.value)}
+                  placeholder="ছাত্র/ছাত্রীর নাম"
+                  className={`w-full border rounded-lg px-3 py-2 text-sm outline-none ${
+                    spotData.found
+                      ? 'border-emerald-400 bg-emerald-50/40'
+                      : 'border-slate-300'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  Bib No (ঐচ্ছিক)
+                </label>
+                <input
+                  type="text"
+                  value={spotData.bibNo}
+                  onChange={(e) => updateSpotField('bibNo', e.target.value)}
+                  placeholder="250"
+                  className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl text-sm cursor-pointer"
+            >
+              {spotPos} হিসেবে বসান
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Save করার আগে Confirmation Modal */}
+      {showConfirmModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <div className="border-b pb-2.5">
+              <h3 className="font-bold text-[#0F294A] text-base">
+                ফলাফল নিশ্চিত করুন
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {eventName} • {group}
+              </p>
+            </div>
+
+            <div className="space-y-2 text-sm">
+              {['1st', '2nd', '3rd'].map((pos) => {
+                const w = winners[pos];
+                return (
+                  <div
+                    key={pos}
+                    className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <span className="font-bold text-slate-700">
+                      {pos === '1st'
+                        ? '🥇 1st'
+                        : pos === '2nd'
+                        ? '🥈 2nd'
+                        : '🥉 3rd'}
+                    </span>
+                    <span className="font-medium text-slate-900 truncate max-w-[180px]">
+                      {w ? `${w.bibNo ? `#${w.bibNo} ` : ''}${w.name}` : '—'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowConfirmModal(false)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs cursor-pointer"
+              >
+                ফিরে যান
+              </button>
+              <button
+                type="button"
+                onClick={confirmAndSave}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer"
+              >
+                ✓ নিশ্চিত করে Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* সার্চ করে পুরনো রেজাল্ট Edit করার Modal */}
+      {showEditSearchModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b pb-3 mb-3">
+              <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                <Search className="w-4 h-4 text-orange-600" />
+                রেজাল্ট খুঁজুন ও Edit করুন
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowEditSearchModal(false)}
+                className="p-1 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              placeholder="ইভেন্ট, গ্রুপ বা বিজয়ীর নাম লিখুন..."
+              value={editSearchQuery}
+              onChange={(e) => setEditSearchQuery(e.target.value)}
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500 mb-3"
+            />
+            <div className="overflow-y-auto space-y-2 flex-1">
+              {filteredEditResults.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-6">
+                  কোনো রেজাল্ট পাওয়া যায়নি।
+                </p>
+              ) : (
+                filteredEditResults.map((res) => (
+                  <button
+                    key={res.id}
+                    type="button"
+                    onClick={() => loadResultForEdit(res)}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50 transition cursor-pointer"
+                  >
+                    <p className="font-bold text-slate-800 text-sm">
+                      {res.eventName}
+                    </p>
+                    <p className="text-xs text-slate-500">{res.group}</p>
+                    <p className="text-xs text-orange-700 mt-1">
+                      {Array.isArray(res.winners)
+                        ? res.winners
+                            .map((w) => `${w.position}: ${w.name}`)
+                            .join(' | ')
+                        : ''}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
