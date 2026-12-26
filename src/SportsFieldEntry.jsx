@@ -844,7 +844,7 @@ export default function SportsFieldEntry({
       {/* হেডার */}
       <div className="bg-orange-500 text-white rounded-2xl p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2 shadow-md border border-[#C9A24B]/40">
         <div className="flex items-center gap-2.5 min-w-0">
-          {onBack && (
+          {!isTeacherMode && onBack && (
             <button
               type="button"
               onClick={onBack}
