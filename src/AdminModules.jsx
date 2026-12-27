@@ -2856,8 +2856,8 @@ export function CharacterCertificateModule({
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <History className="w-4 h-4" /> 2. Ex-Students Admission Register
-            Archive (1970+) [{exStudents.length}]
+            <History className="w-4 h-4" /> 2. Admission Register (1970+) [
+            {exStudents.length}]
           </button>
         </div>
       </div>
@@ -2866,6 +2866,7 @@ export function CharacterCertificateModule({
         <ExStudentsSection
           exColRef={exColRef}
           exStudents={exStudents}
+          students={students}
           editingExId={editingExId}
           setEditingExId={setEditingExId}
           exAdmYear={exAdmYear}

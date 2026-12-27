@@ -57,7 +57,10 @@ import {
   FileDown,
   Trophy,
   Settings,
+  Utensils,
 } from 'lucide-react';
+import MidDayMealModule from './MidDayMealModule';
+
 import {
   DEFAULT_FEE_HEADS,
   DEFAULT_BANNER_SLIDES,
@@ -1666,7 +1669,9 @@ div[style*="z-index: 2147483647"],
     { id: 'promotion', label: 'Student Promotion', icon: ArrowUpCircle },
     { id: 'idcards', label: 'Auto ID Cards (9/Page)', icon: IdCard },
     { id: 'upload_marksheet', label: 'Upload Marksheet PDF', icon: FileUp },
-    { id: 'certificate', label: 'Character Certificate', icon: FileText },
+    { id: 'certificate', label: 'Admission Register & Cert', icon: FileText },
+    { id: 'mdm', label: 'Mid-Day Meal', icon: Utensils },
+
     { id: 'attendance', label: 'Daily Attendance', icon: CalendarCheck },
     {
       id: 'teacher_attendance',
@@ -2055,6 +2060,8 @@ div[style*="z-index: 2147483647"],
               showToast={showToast}
             />
           )}
+          {activeTab === 'mdm' && <MidDayMealModule db={db} appId={appId} />}
+
           {activeTab === 'attendance' && (
             <AttendanceModule
               db={db}

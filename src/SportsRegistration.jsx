@@ -296,6 +296,67 @@ export default function SportsRegistration({
       alert('সেটিংস সেভ করতে সমস্যা হয়েছে!');
     }
   };
+  const fuzzyClean = (val) =>
+    String(val || '')
+      .toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/ph/g, 'f')
+      .replace(/sh/g, 's')
+      .replace(/ee/g, 'i')
+      .replace(/oo/g, 'u')
+      .replace(/aa/g, 'a')
+      .replace(/(.)\1+/g, '$1');
+
+  const isLooseMatch = (text, query) => {
+    const q = fuzzyClean(query);
+    if (!q) return true;
+    return fuzzyClean(text).includes(q);
+  };
+
+  const normText = (val) =>
+    String(val || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+
+  const normDob = (val) => {
+    const s = normText(val).replace(/\//g, '-');
+    const parts = s.split('-');
+    if (parts.length !== 3) return s;
+
+    let [a, b, c] = parts;
+    if (a.length === 4) {
+      return `${c.padStart(2, '0')}-${b.padStart(2, '0')}-${a}`;
+    }
+    return `${a.padStart(2, '0')}-${b.padStart(2, '0')}-${c}`;
+  };
+
+  const findCurrentStudent = (ex) => {
+    const exName = normText(ex.name);
+    const exFather = normText(ex.fatherName);
+    const exDob = normDob(ex.dob);
+
+    const matches = students.filter((curr) => {
+      const currName = normText(curr.name);
+      const currFather = normText(curr.guardianName || curr.fatherName);
+      const currDob = normDob(curr.dob);
+
+      const nameMatch = exName !== '' && exName === currName;
+      const fatherMatch = exFather !== '' && exFather === currFather;
+      const dobMatch = exDob !== '' && exDob === currDob;
+
+      return (
+        (nameMatch && fatherMatch) ||
+        (nameMatch && dobMatch) ||
+        (fatherMatch && dobMatch)
+      );
+    });
+
+    if (matches.length === 0) return null;
+
+    matches.sort((a, b) => Number(b.session || 0) - Number(a.session || 0));
+    return matches[0];
+  };
 
   const activeSourceList =
     studentType === 'current'
@@ -1028,21 +1089,34 @@ export default function SportsRegistration({
               className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
             >
               <option value="">-- তালিকা থেকে নির্বাচন করুন --</option>
-              {filteredSourceStudents.map((s, idx) => (
+
+              {filteredSourceStudents.slice(0, 30).map((s, idx) => (
                 <option key={s.id || idx} value={idx}>
                   {s.name || s.studentName} |{' '}
                   {studentType === 'current'
                     ? `Class: ${s.class || s.studentClass || '-'}${
                         s.section || s.sec ? `, Sec: ${s.section || s.sec}` : ''
                       }, Roll: ${getStudentRoll(s) || '-'}`
-                    : `Batch: ${
-                        s.passingYear || s.batch || 'Ex-Student'
-                      } | পিতা: ${
-                        s.fatherName || s.fathersName || s.guardianName || '-'
-                      }`}
+                    : (() => {
+                        const matched = findCurrentStudent(s);
+                        const statusText = matched
+                          ? `${matched.studentClass || ''}${
+                              matched.section ? ` - ${matched.section}` : ''
+                            }${matched.session ? ` (${matched.session})` : ''}`
+                          : s.passingYear || s.batch || 'Ex-Student';
+                        return ` | Status: ${statusText} | পিতা: ${
+                          s.fatherName || s.fathersName || s.guardianName || '-'
+                        }`;
+                      })()}
                 </option>
               ))}
             </select>
+            {filteredSourceStudents.length > 30 && (
+              <p className="text-[11px] text-amber-700 mt-1">
+                ৩০ জনের বেশি পাওয়া গেছে। নির্দিষ্ট ছাত্রকে পেতে নামের আরও কিছু
+                অক্ষর বা বাবার নাম লিখুন।
+              </p>
+            )}
           </div>
         )}
         {/* Edit Mode সতর্কতা */}

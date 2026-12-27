@@ -11,6 +11,7 @@ import {
 export default function ExStudentsSection({
   exColRef,
   exStudents,
+  students = [],
   editingExId,
   setEditingExId,
   exAdmYear,
@@ -55,6 +56,53 @@ export default function ExStudentsSection({
   triggerExStudentDelete,
   showToast,
 }) {
+  const normText = (val) =>
+    String(val || '')
+      .trim()
+      .toLowerCase();
+
+  const normDob = (val) => {
+    const s = normText(val).replace(/\//g, '-');
+    const parts = s.split('-');
+    if (parts.length !== 3) return s;
+
+    let [a, b, c] = parts;
+    // YYYY-MM-DD -> DD-MM-YYYY
+    if (a.length === 4) {
+      return `${c.padStart(2, '0')}-${b.padStart(2, '0')}-${a}`;
+    }
+    // DD-MM-YYYY -> 2-3-2010 কে 02-03-2010 বানাবে
+    return `${a.padStart(2, '0')}-${b.padStart(2, '0')}-${c}`;
+  };
+
+  const findCurrentStudent = (ex) => {
+    const exName = normText(ex.name);
+    const exFather = normText(ex.fatherName);
+    const exDob = normDob(ex.dob);
+
+    const matches = students.filter((curr) => {
+      const currName = normText(curr.name);
+      const currFather = normText(curr.guardianName || curr.fatherName);
+      const currDob = normDob(curr.dob);
+
+      const nameMatch = exName !== '' && exName === currName;
+      const fatherMatch = exFather !== '' && exFather === currFather;
+      const dobMatch = exDob !== '' && exDob === currDob;
+
+      return (
+        (nameMatch && fatherMatch) ||
+        (nameMatch && dobMatch) ||
+        (fatherMatch && dobMatch)
+      );
+    });
+
+    if (matches.length === 0) return null;
+
+    // সবসময় সবচেয়ে নতুন সেশনটি (যেমন 2027) আগে দেখাবে
+    matches.sort((a, b) => Number(b.session || 0) - Number(a.session || 0));
+    return matches[0];
+  };
+
   const uniqueExYears = Array.from(
     new Set(exStudents.map((e) => normYear(e.admissionYear)).filter(Boolean))
   ).sort(
@@ -173,8 +221,8 @@ export default function ExStudentsSection({
           <div>
             <h3 className="font-extrabold text-base text-indigo-950">
               {editingExId
-                ? 'Edit Ex-Student Admission Record'
-                : 'Add Ex-Student Admission Register Record (1970 Onwards)'}
+                ? 'Edit Admission Register Record'
+                : 'Add Admission Register Record (1970 Onwards)'}
             </h3>
             <p className="text-[11px] text-slate-600">
               CSV হেডার:{' '}
@@ -198,10 +246,10 @@ export default function ExStudentsSection({
               onClick={downloadExStudentTemplate}
               className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5"
             >
-              <FileDown className="w-4 h-4" /> Ex-Student Model CSV
+              <FileDown className="w-4 h-4" /> Admission Register Model CSV
             </button>
             <label className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
-              <FileUp className="w-4 h-4" /> Bulk Upload Ex-Students CSV
+              <FileUp className="w-4 h-4" /> Bulk Upload Admission Register CSV
               <input
                 type="file"
                 accept=".csv"
@@ -398,7 +446,7 @@ export default function ExStudentsSection({
               type="submit"
               className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl"
             >
-              {editingExId ? 'Update Record' : '+ Save to Archive'}
+              {editingExId ? 'Update Record' : '+ Save to Register'}
             </button>
             {editingExId && (
               <button
@@ -460,6 +508,9 @@ export default function ExStudentsSection({
                 <th className="px-2 py-2.5 whitespace-nowrap">Adm. Class</th>
                 <th className="px-2 py-2.5 whitespace-nowrap">Reg. Book No</th>
                 <th className="px-2 py-2.5 whitespace-nowrap">Reg. Page No</th>
+                <th className="px-2 py-2.5 whitespace-nowrap">
+                  Current Status
+                </th>
                 <th className="px-2 py-2.5 text-center whitespace-nowrap">
                   Actions
                 </th>
@@ -469,81 +520,105 @@ export default function ExStudentsSection({
               {filteredExStudents.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={11}
                     className="p-6 text-center text-slate-500 font-semibold"
                   >
-                    কোনো প্রাক্তন ছাত্রের রেকর্ড পাওয়া যায়নি। ওপরের ফর্ম বা CSV
+                    কোনো ভর্তি রেজিস্টারের রেকর্ড পাওয়া যায়নি। ওপরের ফর্ম বা CSV
                     আপলোড করে যুক্ত করুন।
                   </td>
                 </tr>
               ) : (
-                filteredExStudents.map((ex) => (
-                  <tr key={ex.id} className="hover:bg-amber-50">
-                    <td className="px-2 py-2 font-extrabold text-indigo-900 whitespace-nowrap">
-                      {normYear(ex.admissionYear)}
-                    </td>
-                    <td className="px-2 py-2 font-bold whitespace-nowrap">
-                      {ex.admissionSlNo || '-'}
-                    </td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      {getField(ex, ['admissionDate', 'dateOfAdmission']) ||
-                        '-'}
-                    </td>
-                    <td className="px-2 py-2 font-black text-slate-900">
-                      {ex.name}
-                    </td>
-                    <td className="px-2 py-2">{ex.fatherName || '-'}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      {ex.dob || '-'}
-                    </td>
-                    <td className="px-2 py-2 font-bold text-emerald-800 whitespace-nowrap">
-                      {ex.admissionClass || '-'}
-                    </td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      {ex.regBookNo || '-'}
-                    </td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      {ex.regPageNo || '-'}
-                    </td>
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => loadExStudentToCertificate(ex)}
-                          className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded text-[11px]"
-                        >
-                          Certificate
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingExId(ex.id);
-                            setExAdmYear(normYear(ex.admissionYear || ''));
-                            setExAdmSlNo(ex.admissionSlNo || '');
-                            setExAdmDate(
-                              ex.admissionDate || ex.dateOfAdmission || ''
-                            );
-                            setExName(ex.name || '');
-                            setExFatherName(ex.fatherName || '');
-                            setExDob(ex.dob || '');
-                            setExAdmClass(ex.admissionClass || 'V');
-                            setExRegBookNo(ex.regBookNo || '');
-                            setExRegPageNo(ex.regPageNo || '');
-                            setExVillage(ex.village || '');
-                            setExPostOffice(ex.postOffice || 'Senpara');
-                            setExDistrict(ex.district || 'Nadia');
-                            setExLeavingClass(ex.leavingClass || 'X');
-                            setExLastSession(ex.lastSession || '');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded font-bold inline-flex items-center gap-1 text-[11px]"
-                        >
-                          <Edit2 className="w-3 h-3" /> Edit
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                filteredExStudents.slice(0, 100).map((ex) => {
+                  const currentMatch = findCurrentStudent(ex);
+                  return (
+                    <tr key={ex.id} className="hover:bg-amber-50">
+                      <td className="px-2 py-2 font-extrabold text-indigo-900 whitespace-nowrap">
+                        {normYear(ex.admissionYear)}
+                      </td>
+                      <td className="px-2 py-2 font-bold whitespace-nowrap">
+                        {ex.admissionSlNo || '-'}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        {getField(ex, ['admissionDate', 'dateOfAdmission']) ||
+                          '-'}
+                      </td>
+                      <td className="px-2 py-2 font-black text-slate-900">
+                        {ex.name}
+                      </td>
+                      <td className="px-2 py-2">{ex.fatherName || '-'}</td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        {ex.dob || '-'}
+                      </td>
+                      <td className="px-2 py-2 font-bold text-emerald-800 whitespace-nowrap">
+                        {ex.admissionClass || '-'}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        {ex.regBookNo || '-'}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        {ex.regPageNo || '-'}
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        {currentMatch ? (
+                          <span className="inline-block px-2 py-1 text-[10.5px] font-bold rounded-lg bg-green-100 text-green-800 border border-green-300">
+                            {currentMatch.studentClass || ''}
+                            {currentMatch.section
+                              ? ` - ${currentMatch.section}`
+                              : ''}
+                            {currentMatch.rollNo
+                              ? ` | Roll: ${currentMatch.rollNo}`
+                              : ''}
+                            {currentMatch.session
+                              ? ` (${currentMatch.session})`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2 py-1 text-[10.5px] font-bold rounded-lg bg-slate-100 text-slate-600 border border-slate-300">
+                            Ex Student
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-2 py-2 whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => loadExStudentToCertificate(ex)}
+                            className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded text-[11px]"
+                          >
+                            Certificate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingExId(ex.id);
+                              setExAdmYear(normYear(ex.admissionYear || ''));
+                              setExAdmSlNo(ex.admissionSlNo || '');
+                              setExAdmDate(
+                                ex.admissionDate || ex.dateOfAdmission || ''
+                              );
+                              setExName(ex.name || '');
+                              setExFatherName(ex.fatherName || '');
+                              setExDob(ex.dob || '');
+                              setExAdmClass(ex.admissionClass || 'V');
+                              setExRegBookNo(ex.regBookNo || '');
+                              setExRegPageNo(ex.regPageNo || '');
+                              setExVillage(ex.village || '');
+                              setExPostOffice(ex.postOffice || 'Senpara');
+                              setExDistrict(ex.district || 'Nadia');
+                              setExLeavingClass(ex.leavingClass || 'X');
+                              setExLastSession(ex.lastSession || '');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded font-bold inline-flex items-center gap-1 text-[11px]"
+                          >
+                            <Edit2 className="w-3 h-3" /> Edit
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -555,12 +630,12 @@ export default function ExStudentsSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="font-extrabold text-sm text-red-800 flex items-center gap-1.5">
-              <Trash2 className="w-4 h-4" /> Delete Ex-Student Archive Record
+              <Trash2 className="w-4 h-4" /> Delete Admission Register Record
               (Search &amp; Delete)
             </h4>
             <p className="text-[11px] text-slate-600">
-              পুরনো রেজিস্টারের কোনো ভুল এন্ট্রি মুছতে নিচে প্রাক্তন ছাত্রের
-              নাম, বাবার নাম, সাল বা Adm. Sl No লিখে সার্চ করুন:
+              ভর্তি রেজিস্টারের কোনো ভুল এন্ট্রি মুছতে নিচে ছাত্রের নাম, বাবার
+              নাম, সাল বা Adm. Sl No লিখে সার্চ করুন:
             </p>
           </div>
           {exDeleteSearch && (
@@ -578,7 +653,7 @@ export default function ExStudentsSection({
           type="text"
           value={exDeleteSearch}
           onChange={(e) => setExDeleteSearch(e.target.value)}
-          placeholder="ডিলিট করার জন্য প্রাক্তন ছাত্রের নাম, বাবার নাম, সাল বা Sl No লিখুন..."
+          placeholder="ডিলিট করার জন্য  ছাত্রের নাম, বাবার নাম, সাল বা Sl No লিখুন..."
           className="w-full px-3.5 py-2 border border-red-300 rounded-xl text-xs bg-white font-semibold"
         />
 
@@ -586,7 +661,7 @@ export default function ExStudentsSection({
           <div className="bg-white rounded-xl border overflow-x-auto">
             {exDeleteMatches.length === 0 ? (
               <p className="p-3 text-xs text-center text-slate-500">
-                কোনো প্রাক্তন ছাত্র খুঁজে পাওয়া যায়নি।
+                কোনো রেকর্ড খুঁজে পাওয়া যায়নি।
               </p>
             ) : (
               <table className="w-full text-xs text-left">
