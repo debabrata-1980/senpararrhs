@@ -1835,22 +1835,32 @@ div[style*="z-index: 2147483647"],
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-bold text-slate-900 text-lg">
+        <header className="no-print bg-white border-b border-slate-200 px-6 py-1.5 flex flex-wrap items-center justify-between gap-1 shadow-sm">
+          <div className="flex flex-col gap-0 min-w-0 w-full items-center text-center">
+            {/* ওপরে: Sports (বড় ও স্পষ্ট) */}
+            <h1 className="text-2xl font-extrabold text-slate-800 leading-none truncate tracking-widest uppercase">
               {navItems.find((n) => n.id === activeTab)?.label}
             </h1>
-            <p className="text-xs text-slate-500">
-              {schoolInfo.name} • {schoolInfo.principalTitle}:{' '}
-              <span className="font-semibold text-indigo-700">
+
+            {/* ঠিক নিচে: স্কুলের নাম */}
+            <p className="text-xl truncate leading-none -mt-2">
+              <span className="font-bold text-indigo-700">
+                {schoolInfo.name}
+              </span>
+              <span className="font-semibold text-orange-600">
+                {' '}
+                • {schoolInfo.principalTitle}:{' '}
+              </span>
+              <span className="font-bold text-emerald-700">
                 {schoolInfo.principalName}
               </span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl">
-              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="text-[11px] font-bold text-indigo-900">
+
+          <div className="flex flex-wrap items-center gap-3 w-full justify-between px-8">
+            <div className="flex items-center gap-2 bg-indigo-50/80 border border-indigo-200 px-3 py-1.5 rounded-lg">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+              <span className="text-xl font-bold text-indigo-900">
                 Session:
               </span>
               <select
@@ -1876,12 +1886,12 @@ div[style*="z-index: 2147483647"],
                 }}
                 placeholder="Any Year"
                 title="Type any year (e.g. 2035) & press Enter"
-                className="w-16 px-1.5 py-0.5 text-[11px] bg-white border border-indigo-200 rounded font-bold"
+                className="w-16 px-1.5 py-0.5 text-[11px] bg-white border border-indigo-200 rounded-md font-bold"
               />
             </div>
             <button
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold hover:bg-amber-200 transition"
+              className="px-3.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs sm:text-sm font-bold hover:bg-amber-200 transition"
             >
               View Public Site
             </button>

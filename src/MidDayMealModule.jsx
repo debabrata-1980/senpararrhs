@@ -30,6 +30,8 @@ export default function MidDayMealModule({ db, appId }) {
   const [receivedRiceStock, setReceivedRiceStock] = useState(0); // নতুন প্রাপ্ত চাল (কেজি)
   const [openingFund, setOpeningFund] = useState(0); // মাসের শুরুতে টাকা (₹)
   const [receivedFund, setReceivedFund] = useState(0); // নতুন প্রাপ্ত টাকা (₹)
+  const [cchCost, setCchCost] = useState(''); // রাঁধুনিদের (CCH) মোট সাম্মানিক
+  const [fuelCost, setFuelCost] = useState(''); // গ্যাস বা জ্বালানি খরচ
 
   // মাসিক রিপোর্ট ফিল্টার (ডিফল্ট: চলতি মাস, যেমন '2026-12')
   const [selectedMonth, setSelectedMonth] = useState(
@@ -39,6 +41,26 @@ export default function MidDayMealModule({ db, appId }) {
   // নতুন এন্ট্রি ফর্ম
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [mealsServed, setMealsServed] = useState('');
+  const [classV, setClassV] = useState('');
+  const [classVI, setClassVI] = useState('');
+  const [classVII, setClassVII] = useState('');
+  const [classVIII, setClassVIII] = useState('');
+
+  // ম্যানুয়ালি কোনো ক্লাসের ঘরে লিখলে মোট সংখ্যা নিজেই যোগ করে নেবে
+  const handleClassCountChange = (setter, value) => {
+    setter(value);
+  };
+  useEffect(() => {
+    const v = Number(classV) || 0;
+    const vi = Number(classVI) || 0;
+    const vii = Number(classVII) || 0;
+    const viii = Number(classVIII) || 0;
+    const total = v + vi + vii + viii;
+    if (total > 0) {
+      setMealsServed(String(total));
+    }
+  }, [classV, classVI, classVII, classVIII]);
+
   const [menu, setMenu] = useState('ভাত, ডাল, সবজি ও ডিম');
   const [editingId, setEditingId] = useState(null);
   const [loadingAtt, setLoadingAtt] = useState(false);
@@ -122,6 +144,8 @@ export default function MidDayMealModule({ db, appId }) {
           receivedRiceStock: Number(receivedRiceStock),
           openingFund: Number(openingFund),
           receivedFund: Number(receivedFund),
+          cchCost: Number(cchCost) || 0,
+          fuelCost: Number(fuelCost) || 0,
         },
         { merge: true }
       );
@@ -194,37 +218,62 @@ export default function MidDayMealModule({ db, appId }) {
     }
   };
 
-  // Daily Attendance থেকে অটোমেটিক টানার বাটন
+  // Daily Attendance থেকে ক্লাস V-VIII (A ও B সেকশন যোগ করে) মোট উপস্থিতি অটোমেটিক টানা
   const handleAutoFillAttendance = async () => {
-    if (!db || !appId) return;
+    if (!db || !appId || !date) return;
     setLoadingAtt(true);
     try {
-      const attRef = doc(
-        db,
-        'artifacts',
-        appId,
-        'public',
-        'data',
-        'attendance',
-        date
-      );
-      const snap = await getDoc(attRef);
-      if (snap.exists()) {
-        const data = snap.data();
-        const presentCount =
-          data.totalPresent ||
-          Object.values(data).filter((v) => v === 'P').length;
-        if (presentCount > 0) {
-          setMealsServed(String(presentCount));
-        } else {
-          alert(`${date} তারিখে কোনো উপস্থিত ছাত্র পাওয়া যায়নি।`);
+      const classes = ['V', 'VI', 'VII', 'VIII'];
+      const sections = ['A', 'B'];
+      let total = 0;
+      let foundAny = false;
+
+      for (const cls of classes) {
+        for (const sec of sections) {
+          const docId = `${date}_${cls}_${sec}`;
+          const docRef = doc(
+            db,
+            'artifacts',
+            appId,
+            'public',
+            'data',
+            'attendance',
+            docId
+          );
+          const snap = await getDoc(docRef);
+
+          if (snap.exists()) {
+            foundAny = true;
+            const data = snap.data();
+            const pIds = data.presentIds || {};
+            const presentCount = Object.values(pIds).filter(
+              (val) => val !== false
+            ).length;
+            total += presentCount;
+          }
         }
-      } else {
-        alert(`${date} তারিখের Daily Attendance ডেটা পাওয়া যায়নি।`);
       }
+
+      if (!foundAny) {
+        alert(
+          `${date
+            .split('-')
+            .reverse()
+            .join('-')} তারিখের কোনো Daily Attendance ডেটা পাওয়া যায়নি।`
+        );
+        return;
+      }
+
+      setMealsServed(String(total));
+      alert(
+        `${date
+          .split('-')
+          .reverse()
+          .join('-')} তারিখের মোট উপস্থিতি পাওয়া গেছে: ${total} জন`
+      );
     } catch (err) {
-      console.error(err);
-      alert('অ্যাটেন্ডেন্স লোড করতে সমস্যা হয়েছে।');
+      console.error('Auto-Fill Error:', err);
+      alert(`সমস্যা হয়েছে: ${err.message}`);
     } finally {
       setLoadingAtt(false);
     }
@@ -256,13 +305,22 @@ export default function MidDayMealModule({ db, appId }) {
       await setDoc(recordRef, {
         date,
         mealsServed: count,
+        classV: Number(classV) || 0,
+        classVI: Number(classVI) || 0,
+        classVII: Number(classVII) || 0,
+        classVIII: Number(classVIII) || 0,
         riceUsed,
         totalCost,
         menu: menu.trim() || '-',
         updatedAt: new Date().toISOString(),
       });
+
       setEditingId(null);
       setMealsServed('');
+      setClassV('');
+      setClassVI('');
+      setClassVII('');
+      setClassVIII('');
     } catch (err) {
       console.error(err);
       alert('ডেটাবেসে সেভ করতে সমস্যা হয়েছে।');
@@ -332,8 +390,101 @@ export default function MidDayMealModule({ db, appId }) {
 
   const closingRiceStock =
     Number(openingRiceStock) + Number(receivedRiceStock) - totalRiceUsed;
+  const totalExtraCost = (Number(cchCost) || 0) + (Number(fuelCost) || 0);
   const closingFundBalance =
-    Number(openingFund) + Number(receivedFund) - totalExpense;
+    (Number(openingFund) || 0) +
+    (Number(receivedFund) || 0) -
+    totalExpense -
+    totalExtraCost;
+  // মাসিক রিপোর্ট CSV (Excel) হিসেবে ডাউনলোড
+  const handleDownloadCSV = () => {
+    if (!monthlyRecords || monthlyRecords.length === 0) {
+      alert('ডাউনলোড করার মতো কোনো ডেটা নেই।');
+      return;
+    }
+
+    const headers = [
+      'তারিখ',
+      'Class V',
+      'Class VI',
+      'Class VII',
+      'Class VIII',
+      'মোট ছাত্রসংখ্যা',
+      'চাল খরচ (কেজি)',
+      'কুকিং কস্ট (₹)',
+      'মেনু',
+    ];
+
+    const rows = monthlyRecords.map((r) => [
+      r.date ? r.date.split('-').reverse().join('-') : '-',
+      r.classV || 0,
+      r.classVI || 0,
+      r.classVII || 0,
+      r.classVIII || 0,
+      r.mealsServed || 0,
+      Number(r.riceUsed || 0).toFixed(3),
+      Number(r.totalCost || 0).toFixed(2),
+      `"${(r.menu || '-').replace(/"/g, '""')}"`,
+    ]);
+
+    rows.push([]);
+    rows.push([
+      'মোট (Total)',
+      '',
+      '',
+      '',
+      '',
+      monthlyRecords.reduce((s, r) => s + Number(r.mealsServed || 0), 0),
+      totalRiceUsed.toFixed(3),
+      totalExpense.toFixed(2),
+      '',
+    ]);
+    rows.push([
+      'CCH সাম্মানিক (₹)',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      Number(cchCost || 0).toFixed(2),
+      '',
+    ]);
+    rows.push([
+      'গ্যাস / জ্বালানি (₹)',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      Number(fuelCost || 0).toFixed(2),
+      '',
+    ]);
+    rows.push([
+      'Closing Balance (₹)',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      closingFundBalance.toFixed(2),
+      '',
+    ]);
+
+    const csvContent =
+      '\uFEFF' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `MDM_Report_${selectedMonth}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -347,6 +498,7 @@ export default function MidDayMealModule({ db, appId }) {
             <h2 className="text-xl font-bold text-slate-800">
               Mid-Day Meal (PM POSHAN)
             </h2>
+
             <p className="text-xs text-slate-500">
               Senpara Radharani High School (H.S.) • মাসিক রিপোর্ট ও স্টক
               রেজিস্টার
@@ -374,6 +526,13 @@ export default function MidDayMealModule({ db, appId }) {
             className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-lg"
           >
             <Printer size={15} /> মাসিক রিপোর্ট প্রিন্ট
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadCSV}
+            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-lg"
+          >
+            CSV / Excel ডাউনলোড
           </button>
         </div>
       </div>
@@ -469,6 +628,30 @@ export default function MidDayMealModule({ db, appId }) {
               step="0.01"
               value={receivedFund}
               onChange={(e) => setReceivedFund(e.target.value)}
+              className="w-full bg-white border rounded px-2 py-1 font-semibold"
+            />
+          </div>
+          <div className="bg-amber-50/60 p-2 rounded">
+            <label className="text-amber-800 block">CCH সাম্মানিক (₹)</label>
+            <input
+              type="number"
+              step="0.01"
+              value={cchCost}
+              onChange={(e) => setCchCost(e.target.value)}
+              placeholder="যেমন: 3000"
+              className="w-full bg-white border rounded px-2 py-1 font-semibold"
+            />
+          </div>
+          <div className="bg-orange-50/60 p-2 rounded">
+            <label className="text-orange-800 block">
+              গ্যাস / জ্বালানি (₹)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              value={fuelCost}
+              onChange={(e) => setFuelCost(e.target.value)}
+              placeholder="যেমন: 1900"
               className="w-full bg-white border rounded px-2 py-1 font-semibold"
             />
           </div>
@@ -568,6 +751,62 @@ export default function MidDayMealModule({ db, appId }) {
               required
             />
           </div>
+          {/* ক্লাস অনুযায়ী ম্যানুয়াল এন্ট্রি (A ও B সেকশন একসাথে) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Class V
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={classV}
+                onChange={(e) => setClassV(e.target.value)}
+                placeholder="0"
+                className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Class VI
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={classVI}
+                onChange={(e) => setClassVI(e.target.value)}
+                placeholder="0"
+                className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Class VII
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={classVII}
+                onChange={(e) => setClassVII(e.target.value)}
+                placeholder="0"
+                className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Class VIII
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={classVIII}
+                onChange={(e) => setClassVIII(e.target.value)}
+                placeholder="0"
+                className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
+              />
+            </div>
+          </div>
+
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-medium text-slate-600">
@@ -758,6 +997,23 @@ export default function MidDayMealModule({ db, appId }) {
               </tfoot>
             )}
           </table>
+        </div>
+        {/* প্রিন্ট/PDF ও রিপোর্টে CCH এবং গ্যাস/জ্বালানি খরচের আলাদা হিসাব */}
+        <div className="mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 px-2">
+          <div className="flex flex-wrap gap-4">
+            <span>
+              <strong>CCH সাম্মানিক:</strong> ₹{' '}
+              {Number(cchCost || 0).toFixed(2)}
+            </span>
+            <span>
+              <strong>গ্যাস / জ্বালানি:</strong> ₹{' '}
+              {Number(fuelCost || 0).toFixed(2)}
+            </span>
+          </div>
+          <div>
+            <strong>মোট অতিরিক্ত খরচ:</strong> ₹{' '}
+            {((Number(cchCost) || 0) + (Number(fuelCost) || 0)).toFixed(2)}
+          </div>
         </div>
       </div>
     </div>

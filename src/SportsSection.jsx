@@ -180,18 +180,17 @@ export default function SportsSection({
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-6 h-[calc(100vh-80px)] overflow-y-auto p-4 md:p-6">
       {/* হেডার ব্যানার */}
-      <div className="bg-orange-400 text-white rounded-2xl p-5 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-[#C9A24B]/40 print:hidden">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#C9A24B]/20 border border-[#C9A24B]/60 flex items-center justify-center shrink-0">
-            <Trophy className="w-8 h-8 text-[#C9A24B]" />
+      <div className="bg-orange-400 text-white rounded-2xl px-5 py-3 shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-orange-500/30 print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-white/95 border border-white shadow-sm flex items-center justify-center shrink-0">
+            <Trophy className="w-6 h-6 text-amber-600" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-wide">
+            <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-wide leading-tight">
               Annual Sports & Results
             </h1>
-            <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
-              Senpara Radharani High School (H.S.) — সাল অনুযায়ী ফলাফল ও
-              সার্টিফিকেট
+            <p className="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug">
+              সাল অনুযায়ী ফলাফল ও সার্টিফিকেট
             </p>
           </div>
         </div>
@@ -224,7 +223,7 @@ export default function SportsSection({
         <p className="text-sm font-semibold text-gray-700">
           P.O. – Senpara, Karimpur, Dist. – Nadia, West Bengal | ESTD: 1970
         </p>
-        <h2 className="text-lg font-bold mt-2 uppercase underline text-black">
+        <h2 className="text-lg font-bold mt-2 uppercase text-black">
           Annual Sports Meet – {filteredResults[0]?.year || '2026'} (Final
           Result Sheet)
         </h2>

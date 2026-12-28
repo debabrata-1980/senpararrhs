@@ -107,6 +107,9 @@ export default function SportsRegistration({
         if (data && data.fieldPin) {
           setTeacherPin(String(data.fieldPin));
         }
+        if (docSnap.id === 'config' && data?.groupBibStarts) {
+          setGroupBibStarts(data.groupBibStarts);
+        }
       });
     });
     return () => unsub();
@@ -147,6 +150,27 @@ export default function SportsRegistration({
   const [liveExStudents, setLiveExStudents] = useState([]);
   const [groupEventsMap, setGroupEventsMap] = useState({});
   const [sportsResults, setSportsResults] = useState([]);
+  const [groupBibStarts, setGroupBibStarts] = useState({});
+  // গ্রুপ সিলেক্ট করলেই অটোমেটিক পরের বিব নম্বর (bibNo) বসানো
+  useEffect(() => {
+    if (editingDocId) return; // এডিট করার সময় পুরোনো বিব নম্বর বদলাবে না
+    if (!selectedGroup) return;
+
+    const startBib = Number(groupBibStarts?.[selectedGroup]) || 1;
+    const groupBibs = registrations
+      .filter((reg) => reg.group === selectedGroup && reg.bibNo)
+      .map((reg) => Number(reg.bibNo))
+      .filter((num) => !isNaN(num));
+
+    const nextBib =
+      groupBibs.length === 0
+        ? startBib
+        : Math.max(...groupBibs) < startBib
+        ? startBib
+        : Math.max(...groupBibs) + 1;
+
+    setBibNo(String(nextBib));
+  }, [selectedGroup, registrations, groupBibStarts, editingDocId]);
 
   useEffect(() => {
     if (selectedSession) {
@@ -858,9 +882,9 @@ export default function SportsRegistration({
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-3 sm:p-5 bg-slate-50 min-h-screen print:min-h-0 print:bg-white print:p-0">
+    <div className="max-w-5xl mx-auto px-3 sm:px-5 pt-1 pb-4 bg-slate-50 min-h-screen print:min-h-0 print:bg-white print:p-0">
       {/* হেডার ব্যানার */}
-      <div className="print:hidden bg-orange-600 text-white rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+      <div className="print:hidden bg-orange-600 text-white rounded-2xl px-4 py-2 mb-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
@@ -871,23 +895,23 @@ export default function SportsRegistration({
               ← Back
             </button>
           )}
-          <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center">
             <Users className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-base sm:text-lg leading-tight tracking-wide">
+            <h1 className="font-extrabold text-base sm:text-lg leading-tight tracking-wide">
               Sports Registration & Call-Sheet
             </h1>
-            <p className="text-xs text-orange-100">
+            <p className="text-[11px] sm:text-xs text-orange-100 leading-tight mt-0.5">
               বর্তমান ও প্রাক্তন ছাত্র (সর্বোচ্চ ৩টি ইভেন্ট) • সেশন: {year}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowEditSearchModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-orange-700 hover:bg-orange-50 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white text-orange-700 hover:bg-orange-50 rounded-xl text-xs font-bold shadow-sm cursor-pointer"
           >
             <Search className="w-4 h-4" />
             এন্ট্রি খুঁজুন / Edit করুন
@@ -897,7 +921,7 @@ export default function SportsRegistration({
               <button
                 type="button"
                 onClick={() => setShowConfigModal(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl text-xs font-semibold cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
                 Manage Groups / Events
@@ -912,7 +936,7 @@ export default function SportsRegistration({
                     '_blank'
                   );
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-white/25 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0"
               >
                 Share on WhatsApp
               </button>

@@ -25,8 +25,8 @@ export default function SportsCertificate({
     date: '',
     sig1Name: 'Partha Pratim Biswas',
     sig1Title: "Teacher-In-Charge 'Games & Sports'",
-    sig2Name: 'Atanu Ghosh',
-    sig2Title: 'President of the M.C.',
+    sig2Name: 'Koyel Kundu',
+    sig2Title: 'Administrator',
     sig3Name: 'Tuya Mandal',
     sig3Title: 'Teacher-in-Charge',
   });
@@ -46,9 +46,9 @@ export default function SportsCertificate({
       year: eventInfo?.year || String(new Date().getFullYear()),
       date: eventInfo?.date || '',
       sig1Name: signatures?.sig1Name || 'Partha Pratim Biswas',
-      sig1Title: signatures?.sig1Title || "Teacher-In-Charge 'Games & Sports'",
-      sig2Name: signatures?.sig2Name || 'Atanu Ghosh',
-      sig2Title: signatures?.sig2Title || 'President of the M.C.',
+      sig1Title: signatures?.sig1Title || 'Physical Ed. Teacher',
+      sig2Name: signatures?.sig2Name || 'Koyel Kundu',
+      sig2Title: signatures?.sig2Title || 'Administrator',
       sig3Name: signatures?.sig3Name || 'Tuya Mandal',
       sig3Title: signatures?.sig3Title || 'Teacher-in-Charge',
     });
@@ -495,7 +495,12 @@ export default function SportsCertificate({
                       <img
                         src={signatures.sig1Url}
                         alt={certData.sig1Title}
-                        className="max-h-full max-w-[140px] object-contain mix-blend-multiply contrast-125"
+                        className="max-h-full max-w-[140px] object-contain"
+                        style={{
+                          mixBlendMode: 'multiply',
+                          filter:
+                            'grayscale(100%) contrast(220%) brightness(140%)',
+                        }}
                       />
                     )}
                   </div>
@@ -521,7 +526,12 @@ export default function SportsCertificate({
                       <img
                         src={signatures.sig2Url}
                         alt={certData.sig2Title}
-                        className="max-h-full max-w-[140px] object-contain mix-blend-multiply contrast-125"
+                        className="max-h-full max-w-[140px] object-contain"
+                        style={{
+                          mixBlendMode: 'multiply',
+                          filter:
+                            'grayscale(100%) contrast(220%) brightness(140%)',
+                        }}
                       />
                     ) : null}
                   </div>
@@ -548,7 +558,12 @@ export default function SportsCertificate({
                       <img
                         src={signatures.sig3Url}
                         alt={certData.sig3Title}
-                        className="max-h-full max-w-[140px] object-contain mix-blend-multiply contrast-125"
+                        className="max-h-full max-w-[140px] object-contain"
+                        style={{
+                          mixBlendMode: 'multiply',
+                          filter:
+                            'grayscale(100%) contrast(220%) brightness(140%)',
+                        }}
                       />
                     )}
                   </div>

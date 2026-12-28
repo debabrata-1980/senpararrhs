@@ -35,27 +35,45 @@ export default function SportsHub({
 
   return (
     <div className="h-[calc(100vh-80px)] overflow-y-auto pb-10">
-      {/* উপরের পরিপাটি সাব-ট্যাব বার */}
-      <div className="print:hidden bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-1.5">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSubTab(tab.id)}
-              className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                active
-                  ? 'bg-orange-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* উপরের স্মার্ট ও স্লিম সাব-ট্যাব বার (প্রতিটি ট্যাবের আলাদা রঙ) */}
+      <div className="print:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 py-1.5 mb-3">
+        <div className="flex flex-wrap items-center justify-around gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/80 w-full">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = subTab === tab.id;
+
+            // প্রতিটি ট্যাবের আলাদা রঙ (মাউস না নিয়ে গেলেও দেখাবে)
+            const colorStyles = {
+              certificates: active
+                ? 'bg-orange-500 text-white shadow-sm'
+                : 'bg-orange-100 text-orange-700 hover:bg-orange-200',
+              registration: active
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-blue-100 text-blue-700 hover:bg-blue-200',
+              settings: active
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200',
+            };
+
+            const appliedColor =
+              colorStyles[tab.id] ||
+              (active
+                ? 'bg-slate-700 text-white shadow-sm'
+                : 'bg-slate-200 text-slate-700 hover:bg-slate-300');
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id)}
+                className={`flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg text-xl font-bold transition-all cursor-pointer whitespace-nowrap ${appliedColor}`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* মূল ৩টি কম্পোনেন্ট আলাদাভাবেই রেন্ডার হবে */}

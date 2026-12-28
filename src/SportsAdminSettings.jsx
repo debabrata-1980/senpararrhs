@@ -61,6 +61,7 @@ export default function SportsAdminSettings({ db, appId }) {
   const [newEventName, setNewEventName] = useState('');
 
   const [savedMsg, setSavedMsg] = useState('');
+  const [groupBibStarts, setGroupBibStarts] = useState({});
 
   useEffect(() => {
     if (!db || !appId) return;
@@ -76,7 +77,11 @@ export default function SportsAdminSettings({ db, appId }) {
         'config'
       ),
       (snap) => {
-        if (snap.exists()) setConfig((prev) => ({ ...prev, ...snap.data() }));
+        if (snap.exists()) {
+          const data = snap.data();
+          setConfig((prev) => ({ ...prev, ...data }));
+          setGroupBibStarts(data.groupBibStarts || {});
+        }
       }
     );
 
@@ -180,9 +185,10 @@ export default function SportsAdminSettings({ db, appId }) {
           'sports_settings',
           'config'
         ),
-        config,
+        { ...config, groupBibStarts },
         { merge: true }
       );
+
       await setDoc(
         doc(
           db,
@@ -425,6 +431,7 @@ export default function SportsAdminSettings({ db, appId }) {
               ))}
             </select>
           </div>
+          {/* প্রতিটি গ্রুপের শুরুর বিব নম্বর সেট করার বক্স */}
 
           <div className="sm:w-1/2">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -446,6 +453,36 @@ export default function SportsAdminSettings({ db, appId }) {
                 <Plus className="w-3.5 h-3.5" /> যোগ করুন
               </button>
             </div>
+          </div>
+        </div>
+        <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
+          <h4 className="text-sm font-bold text-slate-800 mb-3">
+            গ্রুপ অনুযায়ী শুরুর বিব নং (Starting Bib No.)
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {DEFAULT_GROUPS.map((g) => (
+              <div
+                key={g}
+                className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-lg border border-slate-200"
+              >
+                <span className="text-xs font-semibold text-slate-700">
+                  {g}
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  value={groupBibStarts[g] || ''}
+                  onChange={(e) =>
+                    setGroupBibStarts((prev) => ({
+                      ...prev,
+                      [g]: Number(e.target.value) || '',
+                    }))
+                  }
+                  placeholder="যেমন: 101"
+                  className="w-24 border border-slate-300 rounded px-2 py-1 text-xs bg-white"
+                />
+              </div>
+            ))}
           </div>
         </div>
 

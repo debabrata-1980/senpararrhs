@@ -4,6 +4,7 @@ import {
   doc,
   addDoc,
   setDoc,
+  getDocs,
   updateDoc,
   deleteDoc,
   onSnapshot,
@@ -4646,10 +4647,69 @@ export function AttendanceModule({
     (s) =>
       s.studentClass === selectedClass && (s.section || 'A') === selectedSection
   );
+  const totalCount = classStudents.length;
+  const presentCount = classStudents.filter(
+    (s) => presentIds[s.id] !== false
+  ).length;
+  const absentCount = totalCount - presentCount;
+  // মাসিক রিপোর্টের জন্য স্টেট
+  const [showMonthlyReport, setShowMonthlyReport] = useState(false);
+  const [reportMonth, setReportMonth] = useState(date.slice(0, 7)); // যেমন: '2026-12'
+  const [monthlyReportData, setMonthlyReportData] = useState({});
+  const [loadingReport, setLoadingReport] = useState(false);
+
+  // Firebase থেকে পুরো মাসের হাজিরা লোড করা
+  const handleLoadMonthlyReport = async () => {
+    if (!db || !appId || !reportMonth) return;
+    setLoadingReport(true);
+    try {
+      const attCol = collection(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'attendance'
+      );
+      const snap = await getDocs(attCol);
+
+      // প্রতিটি ছাত্রের উপস্থিত দিন গোনা
+      const counts = {}; // { studentId: presentDays }
+      let totalDaysCount = 0;
+
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (
+          d.date &&
+          d.date.startsWith(reportMonth) &&
+          d.studentClass === selectedClass &&
+          (d.section || 'A') === selectedSection
+        ) {
+          totalDaysCount += 1;
+          if (d.presentIds) {
+            classStudents.forEach((s) => {
+              // আপনার সিস্টেম অনুযায়ী !== false মানে Present
+              if (d.presentIds[s.id] !== false) {
+                counts[s.id] = (counts[s.id] || 0) + 1;
+              }
+            });
+          }
+        }
+      });
+
+      setMonthlyReportData({ counts, totalDays: totalDaysCount });
+      setShowMonthlyReport(true);
+    } catch (err) {
+      console.error(err);
+      alert('মাসিক রিপোর্ট লোড করতে সমস্যা হয়েছে।');
+    } finally {
+      setLoadingReport(false);
+    }
+  };
 
   return (
-    <div className="bg-white p-6 rounded-2xl border space-y-4">
-      <div className="flex justify-between items-center">
+    <div className="bg-white p-6 rounded-2xl border space-y-4 print:border-none print:0">
+      <div className="flex justify-between items-center print:hidden">
         <div className="flex gap-2">
           <input
             type="date"
@@ -4707,8 +4767,29 @@ export function AttendanceModule({
         >
           Save Attendance
         </button>
+        <button
+          type="button"
+          onClick={handleLoadMonthlyReport}
+          disabled={loadingReport}
+          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl"
+        >
+          {loadingReport ? 'লোড হচ্ছে...' : 'মাসিক রিপোর্ট'}
+        </button>
       </div>
-      <div className="divide-y border rounded-xl">
+      {/* লাইভ উপস্থিতি সামারি */}
+      <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold print:hidden">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg py-2 text-slate-700">
+          মোট ছাত্র: {totalCount}
+        </div>
+        <div className="bg-emerald-50 border border-emerald-200 rounded-lg py-2 text-emerald-700">
+          উপস্থিত: {presentCount}
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg py-2 text-red-600">
+          অনুপস্থিত: {absentCount}
+        </div>
+      </div>
+
+      <div className="divide-y border rounded-xl print:hidden">
         {classStudents.map((s) => (
           <label key={s.id} className="p-3 flex justify-between text-xs">
             <span>
@@ -4724,6 +4805,100 @@ export function AttendanceModule({
           </label>
         ))}
       </div>
+      {/* মাসিক হাজিরা রিপোর্ট (Show হলে দেখাবে) */}
+      {showMonthlyReport && (
+        <div className="mt-6 bg-white border border-slate-300 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">
+                মাসিক হাজিরা রিপোর্ট — Class {selectedClass} (Sec{' '}
+                {selectedSection})
+              </h3>
+              <p className="text-xs text-slate-500">
+                মাস: {reportMonth} | মোট ক্লাস হয়েছে:{' '}
+                <b>{monthlyReportData.totalDays || 0} দিন</b>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 print:hidden">
+              <input
+                type="month"
+                value={reportMonth}
+                onChange={(e) => setReportMonth(e.target.value)}
+                className="border rounded px-2 py-1 text-xs"
+              />
+              <button
+                type="button"
+                onClick={handleLoadMonthlyReport}
+                className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-semibold"
+              >
+                দেখুন
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bg-slate-800 text-white px-3 py-1 rounded text-xs font-semibold"
+              >
+                প্রিন্ট করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMonthlyReport(false)}
+                className="text-red-600 text-xs font-semibold px-2"
+              >
+                বন্ধ করুন
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead className="bg-slate-100 text-slate-700 border-b">
+                <tr>
+                  <th className="p-2 border">রোল</th>
+                  <th className="p-2 border">ছাত্র/ছাত্রীর নাম</th>
+                  <th className="p-2 border text-center">মোট দিন</th>
+                  <th className="p-2 border text-center">উপস্থিত</th>
+                  <th className="p-2 border text-center">অনুপস্থিত</th>
+                  <th className="p-2 border text-center">শতকরা (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {classStudents.map((s) => {
+                  const totalDays = monthlyReportData.totalDays || 0;
+                  const present =
+                    (monthlyReportData.counts &&
+                      monthlyReportData.counts[s.id]) ||
+                    0;
+                  const absent = Math.max(0, totalDays - present);
+                  const pct =
+                    totalDays > 0
+                      ? ((present / totalDays) * 100).toFixed(1)
+                      : '0.0';
+                  return (
+                    <tr key={s.id} className="hover:bg-slate-50">
+                      <td className="p-2 border font-semibold">
+                        {s.rollNo || s.roll || s.roll_no || '-'}
+                      </td>
+
+                      <td className="p-2 border">{s.name}</td>
+                      <td className="p-2 border text-center">{totalDays}</td>
+                      <td className="p-2 border text-center font-bold text-emerald-700">
+                        {present}
+                      </td>
+                      <td className="p-2 border text-center text-red-600">
+                        {absent}
+                      </td>
+                      <td className="p-2 border text-center font-semibold">
+                        {pct}%
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
