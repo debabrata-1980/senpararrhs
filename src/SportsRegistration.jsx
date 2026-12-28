@@ -701,6 +701,37 @@ export default function SportsRegistration({
         `একজন ছাত্র/ছাত্রী সর্বোচ্চ ${MAX_EVENTS_PER_STUDENT}টি ইভেন্টে অংশগ্রহণ করতে পারবে!`
       );
     }
+    // ১. ছাত্রটি আগে থেকেই এই সেশনে এন্ট্রি করা আছে কি না তা চেক করা (নতুন এন্ট্রির ক্ষেত্রে)
+    const sIdCheck = getStudentRefId(selectedStudent);
+    if (!editingDocId) {
+      const existingEntry = registrations.find(
+        (r) =>
+          String(r.year) === String(year) &&
+          r.studentRefId === sIdCheck
+      );
+
+      if (existingEntry) {
+        return alert(
+          `সতর্কতা: "${existingEntry.studentName || selectedStudent.name}" আগে থেকেই বিব নম্বর ${existingEntry.bibNo} নিয়ে এন্ট্রি করা আছে! পরিবর্তন করতে হলে "এন্ট্রি খুঁজুন / Edit করুন" বাটন ব্যবহার করুন।`
+        );
+      }
+    }
+
+    // ২. একই বিব নম্বর অন্য কোনো ছাত্রের জন্য আগেই ব্যবহৃত হয়েছে কি না তা চেক করা
+    if (String(bibNo || '').trim()) {
+      const duplicateBib = registrations.find(
+        (r) =>
+          String(r.year) === String(year) &&
+          String(r.bibNo || '').trim() === String(bibNo || '').trim() &&
+          r.id !== editingDocId
+      );
+
+      if (duplicateBib) {
+        return alert(
+          `সতর্কতা: বিব নম্বর ${bibNo} আগে থেকেই "${duplicateBib.studentName || 'অন্য একজনের'}" (${duplicateBib.className || ''}-${duplicateBib.section || ''}, Roll: ${duplicateBib.roll || ''})-এর জন্য ব্যবহার করা হয়েছে!`
+        );
+      }
+    }
 
     setSaving(true);
     try {
