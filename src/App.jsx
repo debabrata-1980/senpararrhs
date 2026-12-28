@@ -1843,7 +1843,7 @@ div[style*="z-index: 2147483647"],
             </h1>
 
             {/* ঠিক নিচে: স্কুলের নাম */}
-            <p className="text-xl truncate leading-none -mt-2">
+            <p className="text-xl truncate leading-none -mt-1.5">
               <span className="font-bold text-indigo-700">
                 {schoolInfo.name}
               </span>
