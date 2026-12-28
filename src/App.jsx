@@ -1836,26 +1836,26 @@ div[style*="z-index: 2147483647"],
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="no-print bg-white border-b border-slate-200 px-6 py-1.5 flex flex-wrap items-center justify-between gap-1 shadow-sm">
-          <div className="flex flex-col gap-0 min-w-0 w-full items-center text-center">
-            {/* ওপরে: Sports (বড় ও স্পষ্ট) */}
-            <h1 className="text-2xl font-extrabold text-slate-800 leading-none truncate tracking-widest uppercase">
-              {navItems.find((n) => n.id === activeTab)?.label}
-            </h1>
+          <div className="flex flex-col gap-1 w-full items-center text-center min-w-0 px-2">
+  {/* ওপরে: DASHBOARD বা SPORTS */}
+  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 leading-tight tracking-widest uppercase">
+    {navItems.find((n) => n.id === activeTab)?.label}
+  </h1>
 
-            {/* ঠিক নিচে: স্কুলের নাম */}
-            <p className="text-xl truncate leading-none -mt-1.5">
-              <span className="font-bold text-indigo-700">
-                {schoolInfo.name}
-              </span>
-              <span className="font-semibold text-orange-600">
-                {' '}
-                • {schoolInfo.principalTitle}:{' '}
-              </span>
-              <span className="font-bold text-emerald-700">
-                {schoolInfo.principalName}
-              </span>
-            </p>
-          </div>
+  {/* নিচে: স্কুলের নাম (মোবাইলে ছোট ও দুই লাইনে ভাঙতে পারবে, কম্পিউটারে বড় থাকবে) */}
+  <p className="text-xs sm:text-lg leading-snug text-center">
+    <span className="font-bold text-indigo-700">
+      {schoolInfo.name}
+    </span>
+    <span className="font-semibold text-orange-600">
+      {' '}• {schoolInfo.principalTitle}:{' '}
+    </span>
+    <span className="font-bold text-emerald-700">
+      {schoolInfo.principalName}
+    </span>
+  </p>
+</div>
+
 
           <div className="flex flex-wrap items-center gap-3 w-full justify-between px-8">
             <div className="flex items-center gap-2 bg-indigo-50/80 border border-indigo-200 px-3 py-1.5 rounded-lg">
