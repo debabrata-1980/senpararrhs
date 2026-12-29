@@ -89,6 +89,8 @@ import SportsFieldEntry from './SportsFieldEntry.jsx';
 import SportsAdminSettings from './SportsAdminSettings';
 import SportsRegistration from './SportsRegistration.jsx';
 import SportsHub from './SportsHub.jsx';
+import AccountsHub from './AccountsHub';
+import SchoolFormsHub from './SchoolFormsHub';
 
 // ============================================================================
 // 1. LIVE FIREBASE CONFIGURATION (SENPARA RADHARANI HIGH SCHOOL CLOUD)
@@ -282,12 +284,6 @@ export default function App() {
       }
     );
 
-    const unsubFees = onSnapshot(baseCol('fees'), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      list.sort((a, b) => (b.receiptNo || 0) - (a.receiptNo || 0));
-      setFeeRecords(list);
-    });
-
     const unsubNotices = onSnapshot(baseCol('notices'), (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       list.sort(
@@ -342,6 +338,33 @@ export default function App() {
       }
     );
 
+    return () => {
+      unsubSchool();
+      unsubStudents();
+      unsubMarksheets();
+
+      unsubNotices();
+      unsubGallery();
+      unsubTeachers();
+      unsubSubjects();
+      unsubForms();
+      unsubHolidays();
+      unsubRoutine();
+    };
+  }, [authReady]);
+  // এই ডেটাগুলো শুধু অ্যাডমিন লগইন করলেই (staffSession থাকলে) লোড হবে
+  useEffect(() => {
+    if (!authReady || !staffSession) return;
+
+    const baseCol = (colName) =>
+      collection(db, 'artifacts', appId, 'public', 'data', colName);
+
+    const unsubFees = onSnapshot(baseCol('fees'), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      list.sort((a, b) => (b.receiptNo || 0) - (a.receiptNo || 0));
+      setFeeRecords(list);
+    });
+
     const unsubCertLogs = onSnapshot(baseCol('certificateLogs'), (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       list.sort(
@@ -351,20 +374,10 @@ export default function App() {
     });
 
     return () => {
-      unsubSchool();
-      unsubStudents();
-      unsubMarksheets();
       unsubFees();
-      unsubNotices();
-      unsubGallery();
-      unsubTeachers();
-      unsubSubjects();
-      unsubForms();
-      unsubHolidays();
-      unsubRoutine();
       unsubCertLogs();
     };
-  }, [authReady]);
+  }, [authReady, staffSession]);
 
   // Dynamic Session Options (Unlimited Years)
   const sessionOptions = useMemo(() => {
@@ -1665,6 +1678,8 @@ div[style*="z-index: 2147483647"],
     { id: 'routine', label: 'Smart Class Routine (V-XII)', icon: Sparkles },
     { id: 'portal', label: 'Public Dashboard & Gallery', icon: Globe },
     { id: 'notices', label: 'Notice Board & Forms', icon: Megaphone },
+    { id: 'schoolForms', label: 'School Forms & Certs', icon: FileText },
+
     { id: 'students', label: 'Students & Excel Import', icon: Users },
     { id: 'promotion', label: 'Student Promotion', icon: ArrowUpCircle },
     { id: 'idcards', label: 'Auto ID Cards (9/Page)', icon: IdCard },
@@ -1682,6 +1697,7 @@ div[style*="z-index: 2147483647"],
     { id: 'fees', label: 'Fee & Receipts (Editable)', icon: IndianRupee },
     { id: 'export', label: 'UDISE+ & Backup Hub', icon: FileSpreadsheet },
     { id: 'sports', label: 'Sports', icon: Trophy },
+    { id: 'vouchers', label: 'Vouchers', icon: FileText },
 
     { id: 'staff', label: 'School & Staff Settings', icon: Shield },
   ];
@@ -1837,25 +1853,25 @@ div[style*="z-index: 2147483647"],
       <div className="flex-1 flex flex-col min-w-0">
         <header className="no-print bg-white border-b border-slate-200 px-6 py-1.5 flex flex-wrap items-center justify-between gap-1 shadow-sm">
           <div className="flex flex-col gap-1 w-full items-center text-center min-w-0 px-2">
-  {/* ওপরে: DASHBOARD বা SPORTS */}
-  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 leading-tight tracking-widest uppercase">
-    {navItems.find((n) => n.id === activeTab)?.label}
-  </h1>
+            {/* ওপরে: DASHBOARD বা SPORTS */}
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 leading-tight tracking-widest uppercase">
+              {navItems.find((n) => n.id === activeTab)?.label}
+            </h1>
 
-  {/* নিচে: স্কুলের নাম (মোবাইলে ছোট ও দুই লাইনে ভাঙতে পারবে, কম্পিউটারে বড় থাকবে) */}
-  <p className="text-xs sm:text-lg leading-snug text-center">
-    <span className="font-bold text-indigo-700">
-      {schoolInfo.name}
-    </span>
-    <span className="font-semibold text-orange-600">
-      {' '}• {schoolInfo.principalTitle}:{' '}
-    </span>
-    <span className="font-bold text-emerald-700">
-      {schoolInfo.principalName}
-    </span>
-  </p>
-</div>
-
+            {/* নিচে: স্কুলের নাম (মোবাইলে ছোট ও দুই লাইনে ভাঙতে পারবে, কম্পিউটারে বড় থাকবে) */}
+            <p className="text-xs sm:text-lg leading-snug text-center">
+              <span className="font-bold text-indigo-700">
+                {schoolInfo.name}
+              </span>
+              <span className="font-semibold text-orange-600">
+                {' '}
+                • {schoolInfo.principalTitle}:{' '}
+              </span>
+              <span className="font-bold text-emerald-700">
+                {schoolInfo.principalName}
+              </span>
+            </p>
+          </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full justify-between px-8">
             <div className="flex items-center gap-2 bg-indigo-50/80 border border-indigo-200 px-3 py-1.5 rounded-lg">
@@ -2002,6 +2018,8 @@ div[style*="z-index: 2147483647"],
               setConfirmModal={setConfirmModal}
             />
           )}
+          {activeTab === 'schoolForms' && <SchoolFormsHub />}
+
           {activeTab === 'students' && (
             <StudentsModule
               db={db}
@@ -2156,6 +2174,7 @@ div[style*="z-index: 2147483647"],
               onBack={() => setActiveTab('sports')}
             />
           )}
+          {activeTab === 'vouchers' && <AccountsHub db={db} appId={appId} />}
         </main>
       </div>
     </div>

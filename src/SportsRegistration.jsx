@@ -705,14 +705,16 @@ export default function SportsRegistration({
     const sIdCheck = getStudentRefId(selectedStudent);
     if (!editingDocId) {
       const existingEntry = registrations.find(
-        (r) =>
-          String(r.year) === String(year) &&
-          r.studentRefId === sIdCheck
+        (r) => String(r.year) === String(year) && r.studentRefId === sIdCheck
       );
 
       if (existingEntry) {
         return alert(
-          `সতর্কতা: "${existingEntry.studentName || selectedStudent.name}" আগে থেকেই বিব নম্বর ${existingEntry.bibNo} নিয়ে এন্ট্রি করা আছে! পরিবর্তন করতে হলে "এন্ট্রি খুঁজুন / Edit করুন" বাটন ব্যবহার করুন।`
+          `সতর্কতা: "${
+            existingEntry.studentName || selectedStudent.name
+          }" আগে থেকেই বিব নম্বর ${
+            existingEntry.bibNo
+          } নিয়ে এন্ট্রি করা আছে! পরিবর্তন করতে হলে "এন্ট্রি খুঁজুন / Edit করুন" বাটন ব্যবহার করুন।`
         );
       }
     }
@@ -728,7 +730,11 @@ export default function SportsRegistration({
 
       if (duplicateBib) {
         return alert(
-          `সতর্কতা: বিব নম্বর ${bibNo} আগে থেকেই "${duplicateBib.studentName || 'অন্য একজনের'}" (${duplicateBib.className || ''}-${duplicateBib.section || ''}, Roll: ${duplicateBib.roll || ''})-এর জন্য ব্যবহার করা হয়েছে!`
+          `সতর্কতা: বিব নম্বর ${bibNo} আগে থেকেই "${
+            duplicateBib.studentName || 'অন্য একজনের'
+          }" (${duplicateBib.className || ''}-${
+            duplicateBib.section || ''
+          }, Roll: ${duplicateBib.roll || ''})-এর জন্য ব্যবহার করা হয়েছে!`
         );
       }
     }
