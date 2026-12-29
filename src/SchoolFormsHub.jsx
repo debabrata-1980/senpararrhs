@@ -63,12 +63,16 @@ const FORM_TYPES = [
   // Admin
   { id: 'forwarding', label: 'Forwarding Letter', group: 'Admin', icon: Mail },
   { id: 'mcmeeting', label: 'MC Meeting Notice', group: 'Admin', icon: Users },
+  { id: 'benchsticker', label: 'Bench Stickers', group: 'Admin', icon: Award },
+
   {
     id: 'showcause',
     label: 'Show Cause Notice',
     group: 'Admin',
     icon: AlertCircle,
   },
+  { id: 'sitting', label: 'Exam Sitting Plan', group: 'Admin', icon: Users },
+  { id: 'examduty', label: 'Exam Duty List', group: 'Admin', icon: Calendar },
 ];
 
 export default function SchoolFormsHub() {
@@ -137,6 +141,57 @@ export default function SchoolFormsHub() {
   const [agenda, setAgenda] = useState(
     '1. Confirmation of last meeting resolution.\n2. School Development & Audit review.\n3. Miscellaneous.'
   );
+  // Exam Sitting Arrangement & Duty List
+  const [examTitle, setExamTitle] = useState(
+    'Annual / 3rd Summative Examination 2026'
+  );
+  const [sittingRows, setSittingRows] = useState([
+    {
+      room: 'Room 01',
+      cls: 'Class X (A)',
+      rollRange: 'Roll 1 – 30',
+      total: '30',
+      benches: '15',
+    },
+    {
+      room: 'Room 02',
+      cls: 'Class X (A) & IX (B)',
+      rollRange: 'X: 31–45 | IX: 1–15',
+      total: '30',
+      benches: '15',
+    },
+  ]);
+  const [dutyRows, setDutyRows] = useState([
+    {
+      date: '2026-12-05',
+      time: '11:00 AM – 02:15 PM',
+      room: 'Room 01',
+      invigilator1: 'Teacher Name 1',
+      invigilator2: 'Teacher Name 2',
+    },
+    {
+      date: '2026-12-05',
+      time: '11:00 AM – 02:15 PM',
+      room: 'Room 02',
+      invigilator1: 'Teacher Name 3',
+      invigilator2: 'Teacher Name 4',
+    },
+  ]);
+
+  // Bench Sticker Settings
+  const [stickerClass, setStickerClass] = useState('Class X (A)');
+  const [stickerRoom, setStickerRoom] = useState('Room 01');
+  const [rollFrom, setRollFrom] = useState('1');
+  const [rollTo, setRollTo] = useState('24');
+  // Madhyamik Style Bench Sticker
+  const [mpRollCode, setMpRollCode] = useState('10174B');
+  const [mpExamLabel, setMpExamLabel] = useState(
+    'MADHYAMIK PARIKSHA (S.E.) 2026'
+  );
+  const [mpPadDigits, setMpPadDigits] = useState(4); // যেমন 0001, 0002 (4 ডিজিট)
+  const [customNoList, setCustomNoList] = useState(''); // যেমন: 101, 105, 112, 120
+
+  const [stickerStyle, setStickerStyle] = useState('madhyamik'); // 'general' অথবা 'madhyamik'
 
   const isStudentForm = [
     'bonafide',
@@ -628,6 +683,279 @@ export default function SchoolFormsHub() {
                 />
               </>
             )}
+            {(formType === 'sitting' || formType === 'examduty') && (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  placeholder="Exam Name (e.g. MP / 3rd Summative)"
+                  value={examTitle}
+                  onChange={(e) => setExamTitle(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold"
+                />
+
+                {formType === 'sitting' && (
+                  <div className="space-y-2">
+                    {sittingRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg space-y-1"
+                      >
+                        <div className="grid grid-cols-2 gap-1">
+                          <input
+                            type="text"
+                            placeholder="Room No."
+                            value={row.room}
+                            onChange={(e) => {
+                              const copy = [...sittingRows];
+                              copy[idx].room = e.target.value;
+                              setSittingRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Class / Sec"
+                            value={row.cls}
+                            onChange={(e) => {
+                              const copy = [...sittingRows];
+                              copy[idx].cls = e.target.value;
+                              setSittingRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          <input
+                            type="text"
+                            placeholder="Roll Range"
+                            value={row.rollRange}
+                            onChange={(e) => {
+                              const copy = [...sittingRows];
+                              copy[idx].rollRange = e.target.value;
+                              setSittingRows(copy);
+                            }}
+                            className="col-span-2 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Total"
+                            value={row.total}
+                            onChange={(e) => {
+                              const copy = [...sittingRows];
+                              copy[idx].total = e.target.value;
+                              setSittingRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSittingRows([
+                          ...sittingRows,
+                          {
+                            room: `Room 0${sittingRows.length + 1}`,
+                            cls: '',
+                            rollRange: '',
+                            total: '',
+                            benches: '',
+                          },
+                        ])
+                      }
+                      className="w-full py-1 bg-indigo-100 text-indigo-800 rounded-lg text-[11px] font-bold hover:bg-indigo-200 cursor-pointer"
+                    >
+                      + আরও রুম যোগ করুন
+                    </button>
+                  </div>
+                )}
+
+                {formType === 'examduty' && (
+                  <div className="space-y-2">
+                    {dutyRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg space-y-1"
+                      >
+                        <div className="grid grid-cols-2 gap-1">
+                          <input
+                            type="date"
+                            value={row.date}
+                            onChange={(e) => {
+                              const copy = [...dutyRows];
+                              copy[idx].date = e.target.value;
+                              setDutyRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1 py-0.5 text-[10px]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Room No."
+                            value={row.room}
+                            onChange={(e) => {
+                              const copy = [...dutyRows];
+                              copy[idx].room = e.target.value;
+                              setDutyRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="Time (e.g. 11:00 AM – 02:15 PM)"
+                          value={row.time}
+                          onChange={(e) => {
+                            const copy = [...dutyRows];
+                            copy[idx].time = e.target.value;
+                            setDutyRows(copy);
+                          }}
+                          className="w-full border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                        />
+                        <div className="grid grid-cols-2 gap-1">
+                          <input
+                            type="text"
+                            placeholder="Invigilator 1"
+                            value={row.invigilator1}
+                            onChange={(e) => {
+                              const copy = [...dutyRows];
+                              copy[idx].invigilator1 = e.target.value;
+                              setDutyRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Invigilator 2"
+                            value={row.invigilator2}
+                            onChange={(e) => {
+                              const copy = [...dutyRows];
+                              copy[idx].invigilator2 = e.target.value;
+                              setDutyRows(copy);
+                            }}
+                            className="border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDutyRows([
+                          ...dutyRows,
+                          {
+                            date: today,
+                            time: '11:00 AM – 02:15 PM',
+                            room: '',
+                            invigilator1: '',
+                            invigilator2: '',
+                          },
+                        ])
+                      }
+                      className="w-full py-1 bg-indigo-100 text-indigo-800 rounded-lg text-[11px] font-bold hover:bg-indigo-200 cursor-pointer"
+                    >
+                      + আরও ডিউটি রো যোগ করুন
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {formType === 'benchsticker' && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-1.5 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => setStickerStyle('general')}
+                    className={`py-1 rounded text-[11px] font-bold border cursor-pointer ${
+                      stickerStyle === 'general'
+                        ? 'bg-[#002060] text-white border-[#002060]'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    General Style
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStickerStyle('madhyamik')}
+                    className={`py-1 rounded text-[11px] font-bold border cursor-pointer ${
+                      stickerStyle === 'madhyamik'
+                        ? 'bg-[#002060] text-white border-[#002060]'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Madhyamik Style
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Exam Name"
+                  value={examTitle}
+                  onChange={(e) => setExamTitle(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold"
+                />
+                <input
+                  type="text"
+                  placeholder="Roll Code (e.g. 10174B)"
+                  value={mpRollCode}
+                  onChange={(e) => setMpRollCode(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-[#002060]"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Class & Sec"
+                    value={stickerClass}
+                    onChange={(e) => setStickerClass(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Room No."
+                    value={stickerRoom}
+                    onChange={(e) => setStickerRoom(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600">
+                      Roll From
+                    </label>
+                    <input
+                      type="number"
+                      value={rollFrom}
+                      onChange={(e) => setRollFrom(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600">
+                      Roll To
+                    </label>
+
+                    <input
+                      type="number"
+                      value={rollTo}
+                      onChange={(e) => setRollTo(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600">
+                    অথবা আলাদা নম্বর দিন (কমা দিয়ে, যেমন: 12, 15, 21)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ফাঁকা রাখলে From–To কাজ করবে"
+                    value={customNoList}
+                    onChange={(e) => setCustomNoList(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1001,6 +1329,186 @@ export default function SchoolFormsHub() {
               </div>
             )}
           </div>
+          {/* ১৬. Exam Sitting Arrangement */}
+          {formType === 'sitting' && (
+            <div className="space-y-3">
+              <div className="text-center">
+                <h3 className="text-base font-extrabold underline uppercase text-[#002060]">
+                  Examination Sitting Arrangement
+                </h3>
+                <p className="text-xs font-bold text-slate-800 mt-0.5">
+                  {examTitle}
+                </p>
+              </div>
+              <table className="w-full text-xs border-collapse border border-slate-700 mt-3">
+                <thead>
+                  <tr className="bg-[#002060] text-white">
+                    <th className="p-2 border border-slate-600 text-left">
+                      Room No.
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Class &amp; Sec
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Roll No. Range
+                    </th>
+                    <th className="p-2 border border-slate-600 text-center">
+                      Total Candidates
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sittingRows.map((row, i) => (
+                    <tr key={i} className="border-b border-slate-500">
+                      <td className="p-2 border-r border-slate-500 font-bold">
+                        {row.room}
+                      </td>
+                      <td className="p-2 border-r border-slate-500">
+                        {row.cls}
+                      </td>
+                      <td className="p-2 border-r border-slate-500">
+                        {row.rollRange}
+                      </td>
+                      <td className="p-2 text-center font-bold">{row.total}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* ১৭. Exam Duty / Invigilation List */}
+          {formType === 'examduty' && (
+            <div className="space-y-3">
+              <div className="text-center">
+                <h3 className="text-base font-extrabold underline uppercase text-[#002060]">
+                  Examination Invigilation / Duty Chart
+                </h3>
+                <p className="text-xs font-bold text-slate-800 mt-0.5">
+                  {examTitle}
+                </p>
+              </div>
+              <table className="w-full text-xs border-collapse border border-slate-700 mt-3">
+                <thead>
+                  <tr className="bg-[#002060] text-white">
+                    <th className="p-2 border border-slate-600 text-left">
+                      Date
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Time
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Room
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Invigilator 1
+                    </th>
+                    <th className="p-2 border border-slate-600 text-left">
+                      Invigilator 2 / Sign
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dutyRows.map((row, i) => (
+                    <tr key={i} className="border-b border-slate-500">
+                      <td className="p-2 border-r border-slate-500 font-semibold">
+                        {formatDate(row.date)}
+                      </td>
+                      <td className="p-2 border-r border-slate-500">
+                        {row.time}
+                      </td>
+                      <td className="p-2 border-r border-slate-500 font-bold">
+                        {row.room}
+                      </td>
+                      <td className="p-2 border-r border-slate-500">
+                        {row.invigilator1}
+                      </td>
+                      <td className="p-2">{row.invigilator2}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {formType === 'benchsticker' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-2">
+              {(customNoList.trim()
+                ? customNoList
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : Array.from(
+                    {
+                      length: Math.max(
+                        0,
+                        Number(rollTo) - Number(rollFrom) + 1
+                      ),
+                    },
+                    (_, i) => Number(rollFrom) + i
+                  )
+              ).map((num) => {
+                const formattedNo = String(num).padStart(mpPadDigits, '0');
+
+                // মাধ্যমিক স্টাইল
+                if (stickerStyle === 'madhyamik') {
+                  return (
+                    <div
+                      key={num}
+                      className="border-2 border-dashed border-[#002060] rounded-lg p-2.5 text-center bg-white break-inside-avoid"
+                    >
+                      <p className="text-[8px] font-bold text-slate-600 uppercase">
+                        {mpExamLabel}
+                      </p>
+                      <p className="text-[10px] font-extrabold text-[#002060] uppercase border-b border-slate-300 pb-1 mb-1">
+                        Senpara Radharani H.S.
+                      </p>
+                      <div className="grid grid-cols-2 gap-1 text-[11px] font-black text-[#002060] bg-slate-50 border border-[#002060] rounded p-1 my-1">
+                        <div className="border-r border-[#002060]">
+                          <span className="block text-[8px] font-semibold text-slate-500">
+                            ROLL
+                          </span>
+                          {mpRollCode}
+                        </div>
+                        <div>
+                          <span className="block text-[8px] font-semibold text-slate-500">
+                            NO.
+                          </span>
+                          {formattedNo}
+                        </div>
+                      </div>
+                      <div className="flex justify-between text-[10px] font-bold text-slate-800 mt-1">
+                        <span>{stickerClass}</span>
+                        <span className="text-[#002060]">{stickerRoom}</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // সাধারণ স্কুল স্টাইল
+                return (
+                  <div
+                    key={num}
+                    className="border-2 border-dashed border-[#002060] rounded-lg p-2.5 text-center bg-white break-inside-avoid"
+                  >
+                    <p className="text-[9px] font-bold text-[#002060] uppercase leading-tight">
+                      SRHS (H.S.)
+                    </p>
+                    <p className="text-[9px] font-semibold text-slate-700 truncate">
+                      {examTitle}
+                    </p>
+                    <div className="text-lg font-black text-[#002060] my-1 border-y border-slate-300 py-0.5">
+                      Roll: {num}
+                    </div>
+                    <div className="flex justify-between text-[10px] font-bold text-slate-800">
+                      <span>{stickerClass}</span>
+                      <span>{stickerRoom}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* স্বাক্ষর */}
           <div className="mt-14 pt-4 flex justify-end text-center text-xs font-bold text-slate-900">
