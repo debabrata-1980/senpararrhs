@@ -162,7 +162,7 @@ export default function LibraryHub({
   const [urlBook, setUrlBook] = useState(null);
 
   const [pinUnlocked, setPinUnlocked] = useState(false);
-    
+
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
@@ -474,7 +474,7 @@ export default function LibraryHub({
             onClick={() => {
               if (pinInput === libraryPin) {
                 setPinUnlocked(true);
-                
+
                 const found = students.find(
                   (s) => String(getStuId(s)).trim() === String(urlSid).trim()
                 );
@@ -493,27 +493,26 @@ export default function LibraryHub({
   }
   return (
     <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
-       {!urlSid && !urlBook && (
-      <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
-        <span className="text-xs font-bold text-slate-700">Library PIN:</span>
-        <input
-          type="text"
-          value={newPinInput}
-          onChange={(e) => setNewPinInput(e.target.value)}
-          placeholder={`বর্তমান: ${libraryPin}`}
-          className="border rounded px-2 py-1 text-xs w-28"
-        />
-        <button
-          type="button"
-          disabled={pinSaving}
-          onClick={handleSaveNewPin}
-          className="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded"
-        >
-          {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
-        </button>
-      </div>
-)}
-      
+      {!urlSid && !urlBook && (
+        <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
+          <span className="text-xs font-bold text-slate-700">Library PIN:</span>
+          <input
+            type="text"
+            value={newPinInput}
+            onChange={(e) => setNewPinInput(e.target.value)}
+            placeholder={`বর্তমান: ${libraryPin}`}
+            className="border rounded px-2 py-1 text-xs w-28"
+          />
+          <button
+            type="button"
+            disabled={pinSaving}
+            onClick={handleSaveNewPin}
+            className="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded"
+          >
+            {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
+          </button>
+        </div>
+      )}
       {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
       <div className="print:hidden bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 mb-2">
         <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -533,6 +532,7 @@ export default function LibraryHub({
               </span>
             </p>
           </div>
+
           <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             {[
               {
@@ -559,17 +559,19 @@ export default function LibraryHub({
                 inactive:
                   'bg-purple-100 text-purple-800 text-sm border-purple-200 hover:bg-purple-200',
               },
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setActiveTab(t.id)}
-                className={`px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shadow-sm ${
-                  activeTab === t.id ? t.active : t.inactive
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+            ]
+              .filter((tab) => !(tab.id === 'cards' && (urlSid || urlBook)))
+              .map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer shadow-sm ${
+                    activeTab === t.id ? t.active : t.inactive
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
           </div>
         </div>
       </div>
