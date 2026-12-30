@@ -3,6 +3,7 @@ import {
   collection,
   addDoc,
   getDocs,
+  setDoc,
   updateDoc,
   doc,
   query,
@@ -149,7 +150,45 @@ export default function LibraryHub({
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const LIBRARY_PIN = '1234'; // আপনার পছন্দের পাসওয়ার্ড/PIN এখানে দিন
+  const [libraryPin, setLibraryPin] = useState('1234');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinSaving, setPinSaving] = useState(false);
+  
+  useEffect(() => {
+    const loadLibraryPin = async () => {
+      try {
+        const snap = await getDoc(doc(db, 'settings', 'libraryConfig'));
+        if (snap.exists() && snap.data()?.pin) {
+          setLibraryPin(String(snap.data().pin));
+        }
+      } catch (err) {
+        console.error('PIN load error:', err);
+      }
+    };
+    loadLibraryPin();
+  }, []);
+  
+  const handleSaveNewPin = async () => {
+    const cleanPin = newPinInput.trim();
+    if (!cleanPin) return alert('নতুন PIN লিখুন!');
+    setPinSaving(true);
+    try {
+      await setDoc(
+        doc(db, 'settings', 'libraryConfig'),
+        { pin: cleanPin },
+        { merge: true }
+      );
+      setLibraryPin(cleanPin);
+      setNewPinInput('');
+      alert('নতুন PIN সফলভাবে সেভ হয়েছে!');
+    } catch (err) {
+      console.error(err);
+      alert('PIN সেভ করতে সমস্যা হয়েছে!');
+    } finally {
+      setPinSaving(false);
+    }
+  };
+  // আপনার পছন্দের পাসওয়ার্ড/PIN এখানে দিন
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -386,10 +425,9 @@ export default function LibraryHub({
       ? sessionStudents.filter((s) => selectedIds.includes(String(getStuId(s))))
       : cardStudents;
 
-  return (
-    <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
-      {urlSid && !pinUnlocked && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
+  if (urlSid && !pinUnlocked) {
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl p-5 w-full max-w-xs text-center border">
             <h3 className="text-base font-bold text-[#002060] mb-1">
               Library Staff Verification
@@ -397,7 +435,7 @@ export default function LibraryHub({
             <p className="text-xs text-slate-600 mb-3">
               Issue / Return পেজ খুলতে পাসওয়ার্ড (PIN) দিন
             </p>
-
+    
             <input
               type="password"
               value={pinInput}
@@ -408,17 +446,15 @@ export default function LibraryHub({
               placeholder="PIN লিখুন..."
               className="w-full border rounded-lg px-3 py-2 text-center text-sm mb-2"
             />
-
+    
             {pinError && (
-              <p className="text-xs text-red-600 font-semibold mb-2">
-                {pinError}
-              </p>
+              <p className="text-xs text-red-600 font-semibold mb-2">{pinError}</p>
             )}
-
+    
             <button
               type="button"
               onClick={() => {
-                if (pinInput === LIBRARY_PIN) {
+                if (pinInput === libraryPin) {
                   setPinUnlocked(true);
                   sessionStorage.setItem('srhs_lib_pin_ok', '1');
                   const found = students.find(
@@ -435,9 +471,31 @@ export default function LibraryHub({
             </button>
           </div>
         </div>
-      )}
+      );
+    }
+    
+    <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
+      
+      <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
+  <span className="text-xs font-bold text-slate-700">Library PIN:</span>
+  <input
+    type="text"
+    value={newPinInput}
+    onChange={(e) => setNewPinInput(e.target.value)}
+    placeholder={`বর্তমান: ${libraryPin}`}
+    className="border rounded px-2 py-1 text-xs w-28"
+  />
+  <button
+    type="button"
+    disabled={pinSaving}
+    onClick={handleSaveNewPin}
+    className="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded"
+  >
+    {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
+  </button>
+</div>
 
-      {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
+     
 
       {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
       <div className="print:hidden bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 mb-2">
