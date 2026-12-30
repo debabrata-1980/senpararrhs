@@ -644,6 +644,7 @@ export default function App() {
   if (isPublicLibraryScan) {
     return (
       <LibraryHub
+        db={db}
         students={students}
         activeSession={activeSession}
         schoolInfo={schoolInfo}
