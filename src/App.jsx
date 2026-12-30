@@ -111,6 +111,7 @@ const db = initializeFirestore(app, {
   localCache: persistentLocalCache({
     tabManager: persistentMultipleTabManager(),
   }),
+   experimentalForceLongPolling: true,
 });
 
 const appId = 'senpara-school-erp';
