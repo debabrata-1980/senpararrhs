@@ -204,9 +204,8 @@ export default function App() {
   });
   const [isPublicLibraryScan] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.has('sid');
+    return params.has('sid') || params.has('book');
   });
-  
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -650,7 +649,6 @@ export default function App() {
       />
     );
   }
-  
 
   // ==========================================================================
   // 3. PUBLIC STUDENT & GUARDIAN WEBSITE (SMART INTEGRATED DASHBOARD)
