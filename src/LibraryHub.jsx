@@ -142,6 +142,24 @@ export default function LibraryHub({
     }
   }, [students]);
 
+  const [urlSid, setUrlSid] = useState(null);
+  const [pinUnlocked, setPinUnlocked] = useState(
+    () => sessionStorage.getItem('srhs_lib_pin_ok') === '1'
+  );
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+
+  const LIBRARY_PIN = '1234'; // আপনার পছন্দের পাসওয়ার্ড/PIN এখানে দিন
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sidFromUrl = params.get('sid');
+    if (sidFromUrl) {
+      setUrlSid(sidFromUrl.trim());
+      setActiveTab('issue'); // আপনার Issue/Return ট্যাবের নাম যা আছে তা দিন
+    }
+  }, []);
+
   // QR Code ক্যামেরা স্ক্যানার কন্ট্রোল
   useEffect(() => {
     if (!scanMode) return;
@@ -370,6 +388,57 @@ export default function LibraryHub({
 
   return (
     <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
+      {urlSid && !pinUnlocked && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl p-5 w-full max-w-xs text-center border">
+            <h3 className="text-base font-bold text-[#002060] mb-1">
+              Library Staff Verification
+            </h3>
+            <p className="text-xs text-slate-600 mb-3">
+              Issue / Return পেজ খুলতে পাসওয়ার্ড (PIN) দিন
+            </p>
+
+            <input
+              type="password"
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value);
+                setPinError('');
+              }}
+              placeholder="PIN লিখুন..."
+              className="w-full border rounded-lg px-3 py-2 text-center text-sm mb-2"
+            />
+
+            {pinError && (
+              <p className="text-xs text-red-600 font-semibold mb-2">
+                {pinError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (pinInput === LIBRARY_PIN) {
+                  setPinUnlocked(true);
+                  sessionStorage.setItem('srhs_lib_pin_ok', '1');
+                  const found = students.find(
+                    (s) => String(getStuId(s)).trim() === String(urlSid).trim()
+                  );
+                  if (found) setSelectedStudent(found);
+                } else {
+                  setPinError('ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।');
+                }
+              }}
+              className="w-full bg-[#002060] text-white py-2 rounded-lg text-sm font-bold"
+            >
+              Unlock করুন
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
+
       {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
       <div className="print:hidden bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 mb-2">
         <div className="flex flex-col items-center justify-center gap-2 text-center">
