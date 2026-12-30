@@ -121,7 +121,7 @@ export default function LibraryHub({
       setRecords(recSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
       } catch (err) {
     console.error('Library load error:', err);
-    alert('ফোনের এরর: ' + (err.message || err)); // ← শুধু এই লাইনটি যোগ করুন
+    alert('ফোনের এরর: ' + (err.message || err));
   } finally {
 
     } finally {
