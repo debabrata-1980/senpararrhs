@@ -11,7 +11,7 @@ import {
   serverTimestamp,
   increment,
 } from 'firebase/firestore';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 
 export default function LibraryHub({
@@ -131,19 +131,36 @@ export default function LibraryHub({
   // ফোনের ক্যামেরা দিয়ে QR লিংকে ক্লিক করে এলে স্টুডেন্ট অটো-সিলেক্ট হবে
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlSid = params.get('sid');
-    if (urlSid && students.length > 0) {
+    const sid = params.get('sid');
+    const book = params.get('book');
+
+    if (sid) setUrlSid(sid);
+    if (book) setUrlBook(book);
+
+    if (sid && students.length > 0) {
       setActiveTab('issue');
       const found = students.find(
-        (s) => String(getStuId(s)).trim() === urlSid.trim()
+        (s) => String(getStuId(s)).trim() === sid.trim()
       );
       if (found) {
         setSelectedStudent(found);
       }
     }
-  }, [students]);
+
+    if (book && books.length > 0) {
+      setActiveTab('issue');
+      const foundBook = books.find(
+        (b) => String(b.accessionNo).trim() === book.trim()
+      );
+      if (foundBook) {
+        setIssueBookQuery(foundBook.accessionNo);
+      }
+    }
+  }, [students, books]);
 
   const [urlSid, setUrlSid] = useState(null);
+  const [urlBook, setUrlBook] = useState(null);
+
   const [pinUnlocked, setPinUnlocked] = useState(
     () => sessionStorage.getItem('srhs_lib_pin_ok') === '1'
   );
@@ -153,7 +170,7 @@ export default function LibraryHub({
   const [libraryPin, setLibraryPin] = useState('1234');
   const [newPinInput, setNewPinInput] = useState('');
   const [pinSaving, setPinSaving] = useState(false);
-  
+
   useEffect(() => {
     const loadLibraryPin = async () => {
       try {
@@ -167,7 +184,7 @@ export default function LibraryHub({
     };
     loadLibraryPin();
   }, []);
-  
+
   const handleSaveNewPin = async () => {
     const cleanPin = newPinInput.trim();
     if (!cleanPin) return alert('নতুন PIN লিখুন!');
@@ -425,77 +442,76 @@ export default function LibraryHub({
       ? sessionStudents.filter((s) => selectedIds.includes(String(getStuId(s))))
       : cardStudents;
 
-  if (urlSid && !pinUnlocked) {
-      return (
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl p-5 w-full max-w-xs text-center border">
-            <h3 className="text-base font-bold text-[#002060] mb-1">
-              Library Staff Verification
-            </h3>
-            <p className="text-xs text-slate-600 mb-3">
-              Issue / Return পেজ খুলতে পাসওয়ার্ড (PIN) দিন
-            </p>
-    
-            <input
-              type="password"
-              value={pinInput}
-              onChange={(e) => {
-                setPinInput(e.target.value);
-                setPinError('');
-              }}
-              placeholder="PIN লিখুন..."
-              className="w-full border rounded-lg px-3 py-2 text-center text-sm mb-2"
-            />
-    
-            {pinError && (
-              <p className="text-xs text-red-600 font-semibold mb-2">{pinError}</p>
-            )}
-    
-            <button
-              type="button"
-              onClick={() => {
-                if (pinInput === libraryPin) {
-                  setPinUnlocked(true);
-                  sessionStorage.setItem('srhs_lib_pin_ok', '1');
-                  const found = students.find(
-                    (s) => String(getStuId(s)).trim() === String(urlSid).trim()
-                  );
-                  if (found) setSelectedStudent(found);
-                } else {
-                  setPinError('ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।');
-                }
-              }}
-              className="w-full bg-[#002060] text-white py-2 rounded-lg text-sm font-bold"
-            >
-              Unlock করুন
-            </button>
-          </div>
-        </div>
-      );
-    }
+  if ((urlSid || urlBook) && !pinUnlocked) {
     return (
-    <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
-      
-      <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
-  <span className="text-xs font-bold text-slate-700">Library PIN:</span>
-  <input
-    type="text"
-    value={newPinInput}
-    onChange={(e) => setNewPinInput(e.target.value)}
-    placeholder={`বর্তমান: ${libraryPin}`}
-    className="border rounded px-2 py-1 text-xs w-28"
-  />
-  <button
-    type="button"
-    disabled={pinSaving}
-    onClick={handleSaveNewPin}
-    className="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded"
-  >
-    {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
-  </button>
-</div>
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-xl shadow-xl p-5 w-full max-w-xs text-center border">
+          <h3 className="text-base font-bold text-[#002060] mb-1">
+            Library Staff Verification
+          </h3>
+          <p className="text-xs text-slate-600 mb-3">
+            Issue / Return পেজ খুলতে পাসওয়ার্ড (PIN) দিন
+          </p>
 
-     
+          <input
+            type="password"
+            value={pinInput}
+            onChange={(e) => {
+              setPinInput(e.target.value);
+              setPinError('');
+            }}
+            placeholder="PIN লিখুন..."
+            className="w-full border rounded-lg px-3 py-2 text-center text-sm mb-2"
+          />
+
+          {pinError && (
+            <p className="text-xs text-red-600 font-semibold mb-2">
+              {pinError}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (pinInput === libraryPin) {
+                setPinUnlocked(true);
+                sessionStorage.setItem('srhs_lib_pin_ok', '1');
+                const found = students.find(
+                  (s) => String(getStuId(s)).trim() === String(urlSid).trim()
+                );
+                if (found) setSelectedStudent(found);
+              } else {
+                setPinError('ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।');
+              }
+            }}
+            className="w-full bg-[#002060] text-white py-2 rounded-lg text-sm font-bold"
+          >
+            Unlock করুন
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
+      <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
+        <span className="text-xs font-bold text-slate-700">Library PIN:</span>
+        <input
+          type="text"
+          value={newPinInput}
+          onChange={(e) => setNewPinInput(e.target.value)}
+          placeholder={`বর্তমান: ${libraryPin}`}
+          className="border rounded px-2 py-1 text-xs w-28"
+        />
+        <button
+          type="button"
+          disabled={pinSaving}
+          onClick={handleSaveNewPin}
+          className="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded"
+        >
+          {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
+        </button>
+      </div>
 
       {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
       <div className="print:hidden bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 mb-2">
@@ -707,17 +723,22 @@ export default function LibraryHub({
                 {filteredBooks.map((b) => (
                   <div
                     key={b.id}
-                    className="border border-dashed border-slate-400 p-2 rounded flex flex-col items-center text-center break-inside-avoid"
+                    className="border border-dashed border-slate-400 p-1 rounded flex flex-col items-center text-center break-inside-avoid w-fit"
                   >
-                    <QRCodeCanvas value={b.accessionNo} size={80} />
+                    <QRCodeCanvas
+                      value={`https://senpararrhs.pages.dev/?book=${encodeURIComponent(
+                        b.accessionNo
+                      )}`}
+                      size={90}
+                    />
 
-                    <p className="text-[10px] font-bold text-[#002060] mt-1">
+                    <p className="text-[14px] font-extrabold text-[#002060] mt-1 leading-tight">
                       {b.accessionNo}
                     </p>
-                    <p className="text-[8px] text-slate-600 line-clamp-1">
+                    <p className="text-[12px] font-bold text-slate-900 leading-tight line-clamp-1">
                       {b.title}
                     </p>
-                    <p className="text-[8px] font-semibold">
+                    <p className="text-[13px] font-extrabold text-black leading-tight">
                       {b.almirahNo}-{b.rackNo}
                     </p>
                   </div>
