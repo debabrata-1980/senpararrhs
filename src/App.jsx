@@ -91,6 +91,7 @@ import SportsRegistration from './SportsRegistration.jsx';
 import SportsHub from './SportsHub.jsx';
 import AccountsHub from './AccountsHub';
 import SchoolFormsHub from './SchoolFormsHub';
+import LibraryHub from './LibraryHub';
 
 // ============================================================================
 // 1. LIVE FIREBASE CONFIGURATION (SENPARA RADHARANI HIGH SCHOOL CLOUD)
@@ -1683,6 +1684,8 @@ div[style*="z-index: 2147483647"],
     { id: 'students', label: 'Students & Excel Import', icon: Users },
     { id: 'promotion', label: 'Student Promotion', icon: ArrowUpCircle },
     { id: 'idcards', label: 'Auto ID Cards (9/Page)', icon: IdCard },
+    { id: 'library', label: 'Library Management', icon: BookOpen },
+
     { id: 'upload_marksheet', label: 'Upload Marksheet PDF', icon: FileUp },
     { id: 'certificate', label: 'Admission Register & Cert', icon: FileText },
     { id: 'mdm', label: 'Mid-Day Meal', icon: Utensils },
@@ -1967,6 +1970,13 @@ div[style*="z-index: 2147483647"],
                     Add Student / CSV Import →
                   </button>
                   <button
+                    onClick={() => setActiveTab('library')}
+                    className="p-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-xs text-left"
+                  >
+                    📚 Library Management →
+                  </button>
+
+                  <button
                     onClick={() => setActiveTab('staff')}
                     className="p-4 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold text-xs text-left"
                   >
@@ -2019,6 +2029,15 @@ div[style*="z-index: 2147483647"],
             />
           )}
           {activeTab === 'schoolForms' && <SchoolFormsHub />}
+          {activeTab === 'library' && (
+            <LibraryHub
+              db={db}
+              students={students}
+              schoolName="SENPARA RADHARANI HIGH SCHOOL (H.S.)"
+              schoolLogo=""
+              session={activeSession}
+            />
+          )}
 
           {activeTab === 'students' && (
             <StudentsModule
@@ -2088,6 +2107,7 @@ div[style*="z-index: 2147483647"],
               showToast={showToast}
             />
           )}
+
           {activeTab === 'mdm' && <MidDayMealModule db={db} appId={appId} />}
 
           {activeTab === 'attendance' && (
