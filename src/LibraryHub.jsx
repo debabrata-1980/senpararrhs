@@ -473,7 +473,7 @@ export default function LibraryHub({
         </div>
       );
     }
-    
+    return (
     <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
       
       <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
