@@ -250,15 +250,26 @@ export default function LibraryHub({
             alert(`এই ID (${clean}) দিয়ে কোনো স্টুডেন্ট পাওয়া যায়নি।`);
           }
         } else if (scanMode === 'book') {
+          let scannedAcc = clean;
+          if (scannedAcc.includes('book=')) {
+            try {
+              const parsedUrl = new URL(scannedAcc);
+              scannedAcc = parsedUrl.searchParams.get('book') || scannedAcc;
+            } catch {
+              scannedAcc = scannedAcc.split('book=')[1].split('&')[0];
+            }
+          }
+
           const found = books.find(
             (b) =>
-              String(b.accessionNo || '').toLowerCase() === clean.toLowerCase()
+              String(b.accessionNo || '').toLowerCase() ===
+              scannedAcc.toLowerCase()
           );
           if (found) {
             setSelectedBook(found);
             alert(`বই সিলেক্ট হয়েছে: ${found.title}`);
           } else {
-            alert(`এই Accession No. (${clean}) দিয়ে কোনো বই পাওয়া যায়নি।`);
+            alert(`এই Accession No. (${scannedAcc}) দিয়ে কোনো বই পাওয়া যায়নি।`);
           }
         } else if (scanMode === 'return') {
           setReturnSearch(clean);
