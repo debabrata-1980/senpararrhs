@@ -161,9 +161,8 @@ export default function LibraryHub({
   const [urlSid, setUrlSid] = useState(null);
   const [urlBook, setUrlBook] = useState(null);
 
-  const [pinUnlocked, setPinUnlocked] = useState(
-    () => sessionStorage.getItem('srhs_lib_pin_ok') === '1'
-  );
+  const [pinUnlocked, setPinUnlocked] = useState(false);
+    
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
@@ -475,7 +474,7 @@ export default function LibraryHub({
             onClick={() => {
               if (pinInput === libraryPin) {
                 setPinUnlocked(true);
-                sessionStorage.setItem('srhs_lib_pin_ok', '1');
+                
                 const found = students.find(
                   (s) => String(getStuId(s)).trim() === String(urlSid).trim()
                 );
@@ -494,6 +493,7 @@ export default function LibraryHub({
   }
   return (
     <div className="px-3 pb-3 pt-1 sm:p-5 sm:pt-1 bg-slate-50 min-h-screen">
+       {!urlSid && !urlBook && (
       <div className="print:hidden flex items-center gap-2 bg-white border rounded-lg px-3 py-2 w-fit mb-3">
         <span className="text-xs font-bold text-slate-700">Library PIN:</span>
         <input
@@ -512,7 +512,8 @@ export default function LibraryHub({
           {pinSaving ? 'সেভ হচ্ছে...' : 'Change PIN'}
         </button>
       </div>
-
+)}
+      
       {/* হেডার ও ট্যাব (প্রিন্টের সময় লুকানো থাকবে) */}
       <div className="print:hidden bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 mb-2">
         <div className="flex flex-col items-center justify-center gap-2 text-center">
