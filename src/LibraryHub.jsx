@@ -119,8 +119,11 @@ export default function LibraryHub({
         query(collection(db, 'library_records'), orderBy('createdAt', 'desc'))
       );
       setRecords(recSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    } catch (err) {
-      console.error('Library load error:', err);
+      } catch (err) {
+    console.error('Library load error:', err);
+    alert('ফোনের এরর: ' + (err.message || err)); // ← শুধু এই লাইনটি যোগ করুন
+  } finally {
+
     } finally {
       setLoading(false);
     }
