@@ -202,6 +202,11 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('field-entry') === '1';
   });
+  const [isPublicLibraryScan] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has('sid');
+  });
+  
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -635,6 +640,17 @@ export default function App() {
       </div>
     );
   }
+
+  if (isPublicLibraryScan) {
+    return (
+      <LibraryHub
+        students={students}
+        activeSession={activeSession}
+        schoolInfo={schoolInfo}
+      />
+    );
+  }
+  
 
   // ==========================================================================
   // 3. PUBLIC STUDENT & GUARDIAN WEBSITE (SMART INTEGRATED DASHBOARD)
