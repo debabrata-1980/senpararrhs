@@ -34,7 +34,8 @@ export default function SportsHub({
   ];
 
   return (
-    <div className="h-[calc(100vh-80px)] overflow-y-auto pb-10">
+    <div className="h-[calc(100vh-80px)] overflow-y-auto pb-10 print:h-auto print:overflow-visible print:pb-0">
+
       {/* উপরের স্মার্ট ও স্লিম সাব-ট্যাব বার (প্রতিটি ট্যাবের আলাদা রঙ) */}
       <div className="print:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 py-1.5 mb-3">
         <div className="flex flex-wrap items-center justify-around gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200/80 w-full">
