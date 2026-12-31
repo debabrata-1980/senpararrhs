@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   collection,
-
+deleteDoc,
 
   addDoc,
   getDocs,
@@ -300,14 +300,61 @@ const [editingBookId, setEditingBookId] = useState(null);
       return alert('Accession No. এবং বইয়ের নাম অবশ্যই দিতে হবে।');
     }
     const stockNum = Math.max(1, Number(bookForm.totalStock) || 1);
+        try {
+      if (editingBookId) {
+        const oldBook = books.find((b) => b.id === editingBookId);
+        const oldTotal = oldBook ? Number(oldBook.totalStock || 0) : stockNum;
+        const oldAvail = oldBook ? Number(oldBook.availableStock || 0) : stockNum;
+        const diff = stockNum - oldTotal;
+        const newAvail = Math.max(0, oldAvail + diff);
+
+        await updateDoc(doc(db, 'library_books', editingBookId), {
+          ...bookForm,
+          accessionNo: bookForm.accessionNo.trim().toUpperCase(),
+          totalStock: stockNum,
+          availableStock: newAvail,
+        });
+        setEditingBookId(null);
+        alert('বইয়ের তথ্য সফলভাবে আপডেট হয়েছে!');
+      } else {
+        await addDoc(collection(db, 'library_books'), {
+          ...bookForm,
+          accessionNo: bookForm.accessionNo.trim().toUpperCase(),
+          totalStock: stockNum,
+          availableStock: stockNum,
+          createdAt: serverTimestamp(),
+        });
+        alert('বইটি সফলভাবে স্টকে যুক্ত হয়েছে!');
+      }
+            // এডিট বাটনে ক্লিক করলে ফর্মে বইয়ের তথ্য তুলে আনবে
+  const handleEditBook = (book) => {
+    setEditingBookId(book.id);
+    setBookForm({
+      accessionNo: book.accessionNo || '',
+      title: book.title || '',
+      author: book.author || '',
+      publisher: book.publisher || '',
+      category: book.category || 'গল্প',
+      almirahNo: book.almirahNo || '',
+      rackNo: book.rackNo || '',
+      totalStock: book.totalStock || 1,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ডিলিট বাটনে ক্লিক করলে Firestore থেকে বইটি মুছে ফেলবে
+  const handleDeleteBook = async (book) => {
+    if (!window.confirm(`আপনি কি নিশ্চিত "${book.title}" বইটি মুছে ফেলতে চান?`)) return;
     try {
-      await addDoc(collection(db, 'library_books'), {
-        ...bookForm,
-        accessionNo: bookForm.accessionNo.trim().toUpperCase(),
-        totalStock: stockNum,
-        availableStock: stockNum,
-        createdAt: serverTimestamp(),
-      });
+      await deleteDoc(doc(db, 'library_books', book.id));
+      setBooks((prev) => prev.filter((b) => b.id !== book.id));
+      alert('বইটি সফলভাবে মুছে ফেলা হয়েছে!');
+    } catch (err) {
+      console.error('Delete error:', err);
+      alert('বইটি মুছতে সমস্যা হয়েছে!');
+    }
+  };
+
       setBookForm({
         accessionNo: '',
         title: '',
@@ -319,11 +366,11 @@ const [editingBookId, setEditingBookId] = useState(null);
         totalStock: 1,
       });
       fetchLibraryData();
-      alert('বইটি সফলভাবে স্টকে যুক্ত হয়েছে!');
     } catch (err) {
       console.error(err);
-      alert('বই সেভ করতে সমস্যা হয়েছে।');
+      alert('বই সেভ করতে সমস্যা হয়েছে!');
     }
+
   };
 
   // ২. বই ইস্যু করা (Delivery)
@@ -711,11 +758,12 @@ const [editingBookId, setEditingBookId] = useState(null);
             </div>
             <div className="mt-3 flex flex-wrap gap-2 justify-end">
               <button
-                type="submit"
-                className="px-4 py-2 bg-[#002060] text-white rounded-lg text-xs font-bold cursor-pointer"
-              >
-                বই সেভ করুন
-              </button>
+  type="submit"
+  className="px-4 py-2 bg-[#002060] text-white rounded-lg text-xs font-bold cursor-pointer"
+>
+  {editingBookId ? 'বই আপডেট করুন' : 'বই সেভ করুন'}
+</button>
+
               <button
                 type="button"
                 onClick={() => setShowBookQRPrint(!showBookQRPrint)}
@@ -789,6 +837,8 @@ const [editingBookId, setEditingBookId] = useState(null);
                       <th className="border p-2 text-center">লোকেশন</th>
                       <th className="border p-2 text-center">
                         স্টক (Available / Total)
+                        <th className="border p-2 text-center">অ্যাকশন</th>
+
                       </th>
                     </tr>
                   </thead>
@@ -796,7 +846,7 @@ const [editingBookId, setEditingBookId] = useState(null);
                     {loading ? (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={6}
                           className="text-center p-4 text-slate-500"
                         >
                           লোড হচ্ছে...
@@ -805,7 +855,7 @@ const [editingBookId, setEditingBookId] = useState(null);
                     ) : filteredBooks.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={6}
                           className="text-center p-4 text-slate-500"
                         >
                           কোনো বই পাওয়া যায়নি।
@@ -841,6 +891,25 @@ const [editingBookId, setEditingBookId] = useState(null);
                             </span>{' '}
                             / {b.totalStock}
                           </td>
+                          <td className="border p-2 text-center whitespace-nowrap">
+  <div className="flex items-center justify-center gap-1.5">
+    <button
+      type="button"
+      onClick={() => handleEditBook(b)}
+      className="px-2 py-1 text-[11px] font-bold bg-blue-100 text-blue-700 rounded hover:bg-blue-200 cursor-pointer"
+    >
+      এডিট
+    </button>
+    <button
+      type="button"
+      onClick={() => handleDeleteBook(b)}
+      className="px-2 py-1 text-[11px] font-bold bg-red-100 text-red-700 rounded hover:bg-red-200 cursor-pointer"
+    >
+      ডিলিট
+    </button>
+  </div>
+</td>
+
                         </tr>
                       ))
                     )}
