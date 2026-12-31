@@ -1561,8 +1561,13 @@ export default function SportsRegistration({
         return (
           <div
             key={item.id}
-            style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}
-            className="w-full h-[132mm] border-[3px] border-slate-900 rounded-2xl p-6 bg-white flex flex-col justify-between box-border"
+            style={{
+              pageBreakInside: 'avoid',
+              breakInside: 'avoid',
+              pageBreakAfter: (idx + 1) % 2 === 0 ? 'always' : 'auto',
+              breakAfter: (idx + 1) % 2 === 0 ? 'page' : 'auto',
+            }}
+            className="w-full h-[127mm] border-[3px] border-slate-900 rounded-2xl p-6 bg-white flex flex-col justify-between box-border"
           >
             {/* স্কুলের নাম */}
             <div className="text-center border-b-2 border-slate-400 pb-2">
