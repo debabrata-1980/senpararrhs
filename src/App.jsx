@@ -664,7 +664,7 @@ export default function App() {
         db={db}
         appId={appId}
         students={students}
-        exStudents={exStudents}
+        
         urlBib={urlBib}
         isTeacherMode={true}
       />
