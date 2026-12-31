@@ -65,6 +65,7 @@ export default function SportsFieldEntry({
   exStudents = [],
   onBack,
   isTeacherMode = false,
+  urlBib = '',
 }) {
   const baseCol = (colName) =>
     collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -122,6 +123,130 @@ export default function SportsFieldEntry({
   });
 
   const [saving, setSaving] = useState(false);
+    // QR স্ক্যান মোডের জন্য স্টেট
+  const [scanSelectedEvent, setScanSelectedEvent] = useState('');
+  const [scanPosition, setScanPosition] = useState('1st');
+
+  // URL বা স্ক্যান থেকে শুধু বিব নম্বরটি আলাদা করা
+  const cleanScannedBib = useMemo(() => {
+    if (!urlBib) return '';
+    const raw = String(urlBib).trim();
+    if (raw.includes('bib=')) {
+      return (new URLSearchParams(raw.split('?')[1] || '').get('bib') || '').trim();
+    }
+    return raw;
+  }, [urlBib]);
+
+  // ওই বিব নম্বরের ছাত্রকে বর্তমান বছরের registrations থেকে খুঁজে বের করা
+  const scannedParticipant = useMemo(() => {
+    if (!cleanScannedBib || registrations.length === 0) return null;
+    const targetYr = String(year || '').trim();
+    const targetBib = cleanScannedBib.toLowerCase();
+
+    return (
+      registrations.find((r) => {
+        const yearMatch = !r.year || String(r.year).trim() === targetYr;
+        const bibMatch =
+          String(r.bibNo || r.chestNo || '').trim().toLowerCase() === targetBib;
+        return yearMatch && bibMatch;
+      }) || null
+    );
+  }, [cleanScannedBib, registrations, year]);
+
+  // ওই ছাত্রটি যে কয়টি ইভেন্টে নাম দিয়েছে তার তালিকা
+  const scannedEvents = useMemo(() => {
+    if (!scannedParticipant) return [];
+    return Array.isArray(scannedParticipant.events)
+      ? scannedParticipant.events
+      : [];
+  }, [scannedParticipant]);
+
+  // QR স্ক্যান থেকে সরাসরি Position সেভ করার ফাংশন (আগের winners ঠিক রেখে)
+  const handleQuickScanSubmit = async () => {
+    if (!scannedParticipant || !scanSelectedEvent || !scanPosition) return;
+    setSaving(true);
+    setStatusMsg(null);
+    try {
+      const grp = scannedParticipant.group || '';
+      const docId = `${sanitizeId(year)}_${sanitizeId(scanSelectedEvent)}_${sanitizeId(grp)}`;
+      const existingResult = resultsList.find((r) => r.id === docId);
+
+      const posLabel =
+        scanPosition === '1st'
+          ? '1st Place'
+          : scanPosition === '2nd'
+          ? '2nd Place'
+          : '3rd Place';
+
+      const newWinner = {
+        position: posLabel,
+        name: (scannedParticipant.studentName || scannedParticipant.name || '').trim(),
+        bibNo: String(scannedParticipant.bibNo || scannedParticipant.chestNo || '').trim(),
+        isExStudent: Boolean(
+          scannedParticipant.isExStudent || scannedParticipant.studentType === 'ex'
+        ),
+        studentClass: scannedParticipant.studentClass || '',
+        section: scannedParticipant.section || 'A',
+        rollNo: String(scannedParticipant.rollNo || scannedParticipant.roll || ''),
+        admissionYear: String(scannedParticipant.admissionYear || ''),
+        isSpotEntry: false,
+      };
+
+      // আগের রেজাল্টে অন্য কেউ অন্য পজিশনে থাকলে সেগুলো অক্ষত রেখে শুধু এই পজিশনটি আপডেট করা
+      const prevWinners = Array.isArray(existingResult?.winners)
+        ? existingResult.winners.filter(
+            (w) =>
+              !String(w.position || '').startsWith(scanPosition.charAt(0)) &&
+              String(w.bibNo || '').trim() !== newWinner.bibNo
+          )
+        : [];
+
+      const updatedWinners = [...prevWinners, newWinner].sort((a, b) =>
+        String(a.position || '').localeCompare(String(b.position || ''))
+      );
+
+      const resultRef = doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_results',
+        docId
+      );
+
+      await setDoc(
+        resultRef,
+        {
+          year: String(year),
+          eventName: scanSelectedEvent,
+          group: grp,
+          date: eventDate,
+          winners: updatedWinners,
+          approved: Boolean(settings.autoApprove),
+          source: 'field_entry_qr',
+          updatedAtMs: Date.now(),
+          updatedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      setStatusMsg({
+        type: 'success',
+        text: `সেভ হয়েছে: ${scanSelectedEvent} (${grp}) — ${posLabel}`,
+      });
+    } catch (err) {
+      console.error(err);
+      setStatusMsg({
+        type: 'error',
+        text: 'সেভ করতে সমস্যা হয়েছে! ইন্টারনেট কানেকশন চেক করুন।',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const [statusMsg, setStatusMsg] = useState(null);
 
   const isExGroupSelected = String(group || '')
@@ -839,6 +964,114 @@ export default function SportsFieldEntry({
     );
   }
 
+  // QR বিব স্ক্যান করলে শুধুমাত্র এই সহজ ফরমটিই দেখাবে
+  if (cleanScannedBib) {
+    return (
+      <div className="max-w-md mx-auto p-4 bg-slate-50 min-h-screen space-y-4">
+        <div className="bg-[#0F294A] text-white rounded-2xl p-4 text-center shadow">
+          <h2 className="font-bold text-lg">Sports Field Entry (QR)</h2>
+          <p className="text-xs text-slate-200">Senpara Radharani High School (H.S.)</p>
+        </div>
+
+        {statusMsg && (
+          <div
+            className={`p-3 rounded-xl text-sm font-medium border ${
+              statusMsg.type === 'success'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-red-50 text-red-700 border-red-200'
+            }`}
+          >
+            {statusMsg.text}
+          </div>
+        )}
+
+        {!scannedParticipant ? (
+          <div className="bg-white rounded-2xl p-6 text-center shadow border text-sm text-slate-600">
+            Bib নং <strong>#{cleanScannedBib}</strong> ({year})-এর কোনো রেজিস্ট্রেশন পাওয়া যায়নি।
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl p-4 shadow border space-y-4">
+            {/* ছাত্রের ডিটেইলস */}
+            <div className="bg-slate-50 rounded-xl p-3 border text-sm space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-base text-[#0F294A]">
+                  {scannedParticipant.studentName || scannedParticipant.name}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#0F294A] text-white text-xs font-bold">
+                  Bib #{scannedParticipant.bibNo || scannedParticipant.chestNo}
+                </span>
+              </div>
+              <p className="text-slate-600 text-xs">
+                ক্লাস: <strong>{scannedParticipant.studentClass || '-'}</strong> | সেকশন:{' '}
+                <strong>{scannedParticipant.section || 'A'}</strong> | রোল:{' '}
+                <strong>{scannedParticipant.rollNo || scannedParticipant.roll || '-'}</strong>
+              </p>
+              <p className="text-slate-600 text-xs">
+                গ্রুপ: <strong>{scannedParticipant.group || '-'}</strong>
+              </p>
+            </div>
+
+            {/* ইভেন্ট সিলেক্ট (৩টি খেলা থাকলেও সবকটি আলাদা বাটনে দেখাবে) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                ১. ইভেন্ট / খেলা সিলেক্ট করুন ({scannedEvents.length}টি):
+              </label>
+              <div className="flex flex-col gap-2">
+                {scannedEvents.map((ev) => (
+                  <button
+                    key={ev}
+                    type="button"
+                    onClick={() => setScanSelectedEvent(ev)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm font-semibold transition ${
+                      scanSelectedEvent === ev
+                        ? 'bg-orange-500 text-white border-orange-600 shadow'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {ev}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Position সিলেক্ট */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                ২. Position দিন:
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {['1st', '2nd', '3rd'].map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => setScanPosition(pos)}
+                    className={`py-2.5 rounded-xl text-sm font-bold border transition ${
+                      scanPosition === pos
+                        ? 'bg-emerald-600 text-white border-emerald-700 shadow'
+                        : 'bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {pos}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!scanSelectedEvent || saving}
+              onClick={handleQuickScanSubmit}
+              className="w-full py-3 bg-[#0F294A] text-white font-bold rounded-xl disabled:opacity-50"
+            >
+              {saving ? 'সেভ হচ্ছে...' : 'সাবমিট করুন'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 bg-slate-50 min-h-screen pb-16">
       {/* হেডার */}
