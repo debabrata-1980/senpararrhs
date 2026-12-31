@@ -836,11 +836,11 @@ const [editingBookId, setEditingBookId] = useState(null);
                       <th className="border p-2 text-center">ক্যাটাগরি</th>
                       <th className="border p-2 text-center">লোকেশন</th>
                       <th className="border p-2 text-center">
-                        স্টক (Available / Total)
-                        <th className="border p-2 text-center">অ্যাকশন</th>
+  স্টক (Available / Total)
+</th>
+<th className="border p-2 text-center">অ্যাকশন</th>
+</tr>
 
-                      </th>
-                    </tr>
                   </thead>
                   <tbody>
                     {loading ? (
