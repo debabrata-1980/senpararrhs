@@ -207,7 +207,20 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.has('sid') || params.has('book');
   });
+if (urlBib) {
+  return (
+    <SportsFieldEntry
+      db={db}
+      appId={appId}
+      students={students}
+      exStudents={exStudents}
+      urlBib={urlBib}
+      isTeacherMode={true}
+    />
+  );
+}
 
+  
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
