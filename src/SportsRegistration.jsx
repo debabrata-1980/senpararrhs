@@ -1546,10 +1546,11 @@ export default function SportsRegistration({
       </div>
     </div>
 
-     {/* বিব কার্ড প্রিন্ট লেআউট (QR কোড, গ্রুপ, ইভেন্ট ও রোল সহ) */}
+     
+ {/* বিব কার্ড প্রিন্ট লেআউট (বড় বিব নম্বর + QR কোড + পূর্ণ তথ্য) */}
 {printMode === 'bib' && (
   <div className="hidden print:block w-full">
-    <div className="grid grid-cols-2 gap-4">
+    <div className="flex flex-col gap-4">
       {displayList.map((item) => {
         const bibVal = item.bibNo || '';
         const qrUrl = `${window.location.origin}/?bib=${encodeURIComponent(bibVal)}`;
@@ -1560,55 +1561,55 @@ export default function SportsRegistration({
         return (
           <div
             key={item.id}
-            className="border-2 border-slate-800 rounded-xl p-4 bg-white flex flex-col justify-between break-inside-avoid min-h-[260px]"
+            style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}
+            className="w-full h-[132mm] border-[3px] border-slate-900 rounded-2xl p-6 bg-white flex flex-col justify-between box-border"
           >
             {/* স্কুলের নাম */}
-            <div className="text-center border-b border-slate-400 pb-1.5 mb-2">
-              <div className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+            <div className="text-center border-b-2 border-slate-400 pb-2">
+              <div className="text-xl font-black uppercase tracking-wide text-slate-900">
                 Senpara Radharani High School (H.S.)
               </div>
-              <div className="text-[10px] font-semibold text-slate-600">
+              <div className="text-sm font-bold text-slate-600">
                 Annual Sports {year} • Participant Bib Card
               </div>
             </div>
 
-            {/* মাঝখানের বড় বিব নম্বর + QR কোড */}
-            <div className="flex items-center justify-between gap-3 my-2">
+            {/* মাঝখানের বিশাল বিব নম্বর + QR কোড */}
+            <div className="flex items-center justify-between gap-6 my-auto">
               <div className="flex-1 text-center">
-                <div className="text-[10px] font-bold uppercase text-slate-500">
+                <div className="text-base font-extrabold uppercase tracking-widest text-slate-500">
                   Bib No.
                 </div>
-                <div className="text-5xl font-black text-slate-900 leading-none tracking-tight">
+                <div className="text-[130px] font-black text-slate-900 leading-none tracking-tight">
                   {bibVal || '-'}
                 </div>
               </div>
-              <div className="flex flex-col items-center border border-slate-300 rounded-lg p-1.5 bg-white">
-                <QRCodeCanvas value={qrUrl} size={80} level="M" />
-                <span className="text-[8px] font-bold text-slate-600 mt-1">
+              <div className="flex flex-col items-center border-2 border-slate-300 rounded-xl p-2 bg-white shrink-0">
+                <QRCodeCanvas value={qrUrl} size={115} level="M" />
+                <span className="text-[10px] font-bold text-slate-700 mt-1">
                   Scan for Entry
                 </span>
               </div>
             </div>
 
             {/* ছাত্রের তথ্য: নাম, ক্লাস, সেকশন, রোল, গ্রুপ ও ইভেন্ট */}
-            <div className="border-t border-slate-400 pt-2 text-[11px] space-y-0.5 text-slate-800">
-              <div className="font-bold text-sm text-slate-900 truncate">
-                {item.studentName}
-              </div>
-              <div className="flex flex-wrap justify-between gap-x-2">
-                <span>
-                  <strong>Class:</strong> {item.studentClass || '-'}
-                  {item.section ? ` (${item.section})` : ''}
+            <div className="border-t-2 border-slate-400 pt-3 text-sm space-y-1 text-slate-900">
+              <div className="flex justify-between items-baseline">
+                <span className="font-black text-xl uppercase truncate">
+                  {item.studentName}
                 </span>
-                <span>
-                  <strong>Roll:</strong> {item.roll || '-'}
+                <span className="font-bold text-base shrink-0 ml-2">
+                  Class: {item.studentClass || '-'}
+                  {item.section ? ` (${item.section})` : ''} | Roll: {item.roll || '-'}
                 </span>
               </div>
-              <div>
-                <strong>Group:</strong> {item.group || '-'}
-              </div>
-              <div>
-                <strong>Events:</strong> {eventList || '-'}
+              <div className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold">
+                <span>
+                  <strong>Group:</strong> {item.group || '-'}
+                </span>
+                <span>
+                  <strong>Events:</strong> {eventList || '-'}
+                </span>
               </div>
             </div>
           </div>
@@ -1617,7 +1618,7 @@ export default function SportsRegistration({
     </div>
   </div>
 )}
- 
+
       {/* সিঙ্গেল সার্চ করে Edit করার Modal */}
       {showEditSearchModal && (
         <div className="print:hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
