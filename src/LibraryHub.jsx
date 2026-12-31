@@ -53,18 +53,21 @@ export default function LibraryHub({
 // কোন বই এডিট হচ্ছে তা ট্র্যাক করার স্টেট
 const [editingBookId, setEditingBookId] = useState(null);
 // এডিট বাটনে ক্লিক করলে ফর্মে বইয়ের তথ্য তুলে আনবে
-const handleEditBook = (book) => {
-  setEditingBookId(book.id);
-  setAccessionNo(book.accessionNo || '');
-  setTitle(book.title || '');
-  setAuthor(book.author || '');
-  setPublisher(book.publisher || '');
-  setCategory(book.category || 'গল্প');
-  setAlmirah(book.almirah || '');
-  setRack(book.rack || '');
-  setTotalCopies(book.totalCopies || 1);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-};
+  const handleEditBook = (book) => {
+    setEditingBookId(book.id);
+    setBookForm({
+      accessionNo: book.accessionNo || '',
+      title: book.title || '',
+      author: book.author || '',
+      publisher: book.publisher || '',
+      category: book.category || 'গল্প',
+      almirahNo: book.almirahNo || '',
+      rackNo: book.rackNo || '',
+      totalStock: book.totalStock || 1,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
 
 // ডিলিট বাটনে ক্লিক করলে Firestore থেকে বইটি মুছে ফেলবে
 const handleDeleteBook = async (book) => {
