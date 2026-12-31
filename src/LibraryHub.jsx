@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   collection,
+
+
   addDoc,
   getDocs,
   getDoc,
@@ -47,7 +49,36 @@ export default function LibraryHub({
   const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'issue' | 'cards'
 
   // Firestore ডেটা
-  const [books, setBooks] = useState([]);
+  const [books, setBooks] = useState([]); 
+// কোন বই এডিট হচ্ছে তা ট্র্যাক করার স্টেট
+const [editingBookId, setEditingBookId] = useState(null);
+
+// এডিট বাটনে ক্লিক করলে ফর্মে বইয়ের তথ্য তুলে আনবে
+const handleEditBook = (book) => {
+  setEditingBookId(book.id);
+  // আপনার ফর্মের স্টেটগুলোর নাম অনুযায়ী এগুলো বসিয়ে নেবেন:
+  setAccessionNo(book.accessionNo || '');
+  setTitle(book.title || '');
+  setAuthor(book.author || '');
+  setPublisher(book.publisher || '');
+  setCategory(book.category || 'গল্প');
+  setAlmirah(book.almirah || '');
+  setRack(book.rack || '');
+  setTotalCopies(book.totalCopies || 1);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+// ডিলিট বাটনে ক্লিক করলে Firestore থেকে বইটি মুছে ফেলবে
+const handleDeleteBook = async (book) => {
+  if (!window.confirm(`আপনি কি নিশ্চিত "${book.title}" বইটি মুছে ফেলতে চান?`)) return;
+  try {
+    await deleteDoc(doc(db, 'library_books', book.id));
+    setBooks((prev) => prev.filter((b) => b.id !== book.id));
+  } catch (err) {
+    console.error('Delete error:', err);
+  }
+};
+
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [onlyQrMode, setOnlyQrMode] = useState(false);
