@@ -207,18 +207,11 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.has('sid') || params.has('book');
   });
-if (urlBib) {
-  return (
-    <SportsFieldEntry
-      db={db}
-      appId={appId}
-      students={students}
-      exStudents={exStudents}
-      urlBib={urlBib}
-      isTeacherMode={true}
-    />
-  );
-}
+
+  const [urlBib] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('bib') || '';
+  });
 
   
   const showToast = (message, type = 'success') => {
@@ -661,6 +654,19 @@ if (urlBib) {
         students={students}
         activeSession={activeSession}
         schoolInfo={schoolInfo}
+      />
+    );
+  }
+
+    if (urlBib) {
+    return (
+      <SportsFieldEntry
+        db={db}
+        appId={appId}
+        students={students}
+        exStudents={exStudents}
+        urlBib={urlBib}
+        isTeacherMode={true}
       />
     );
   }
