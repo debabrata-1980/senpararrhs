@@ -20,6 +20,8 @@ import {
   Edit3,
   Plus,
 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
+
 
 const DEFAULT_GROUPS = [
   'Under-12 Boys (V)',
@@ -151,6 +153,8 @@ export default function SportsRegistration({
   const [groupEventsMap, setGroupEventsMap] = useState({});
   const [sportsResults, setSportsResults] = useState([]);
   const [groupBibStarts, setGroupBibStarts] = useState({});
+    const [printMode, setPrintMode] = useState('callsheet'); // 'callsheet' | 'bib'
+
   // গ্রুপ সিলেক্ট করলেই অটোমেটিক পরের বিব নম্বর (bibNo) বসানো
   useEffect(() => {
     if (editingDocId) return; // এডিট করার সময় পুরোনো বিব নম্বর বদলাবে না
@@ -1383,16 +1387,34 @@ export default function SportsRegistration({
             </select>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => {
+  setPrintMode('callsheet');
+  setTimeout(() => window.print(), 100);
+}}
+
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0F294A] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               Print Call-Sheet
             </button>
+            <button
+  type="button"
+  onClick={() => {
+    setPrintMode('bib');
+    setTimeout(() => window.print(), 150);
+  }}
+  className="flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+>
+  <Printer className="w-4 h-4" />
+  Print Bib Cards (QR)
+</button>
+
           </div>
         </div>
 
         {/* প্রিন্ট হেডার */}
+        <div className={printMode === 'bib' ? 'hidden print:hidden' : ''}>
+
         <div className="hidden print:block text-center mb-4 border-b pb-2">
           <h1 className="text-lg font-bold text-black">
             SENPARA RADHARANI HIGH SCHOOL (H.S.)
@@ -1522,7 +1544,80 @@ export default function SportsRegistration({
           </table>
         </div>
       </div>
+    </div>
 
+     {/* বিব কার্ড প্রিন্ট লেআউট (QR কোড, গ্রুপ, ইভেন্ট ও রোল সহ) */}
+{printMode === 'bib' && (
+  <div className="hidden print:block w-full">
+    <div className="grid grid-cols-2 gap-4">
+      {displayList.map((item) => {
+        const bibVal = item.bibNo || '';
+        const qrUrl = `${window.location.origin}/?bib=${encodeURIComponent(bibVal)}`;
+        const eventList = Array.isArray(item.events)
+          ? item.events.join(', ')
+          : item.event || '';
+
+        return (
+          <div
+            key={item.id}
+            className="border-2 border-slate-800 rounded-xl p-4 bg-white flex flex-col justify-between break-inside-avoid min-h-[260px]"
+          >
+            {/* স্কুলের নাম */}
+            <div className="text-center border-b border-slate-400 pb-1.5 mb-2">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                Senpara Radharani High School (H.S.)
+              </div>
+              <div className="text-[10px] font-semibold text-slate-600">
+                Annual Sports {year} • Participant Bib Card
+              </div>
+            </div>
+
+            {/* মাঝখানের বড় বিব নম্বর + QR কোড */}
+            <div className="flex items-center justify-between gap-3 my-2">
+              <div className="flex-1 text-center">
+                <div className="text-[10px] font-bold uppercase text-slate-500">
+                  Bib No.
+                </div>
+                <div className="text-5xl font-black text-slate-900 leading-none tracking-tight">
+                  {bibVal || '-'}
+                </div>
+              </div>
+              <div className="flex flex-col items-center border border-slate-300 rounded-lg p-1.5 bg-white">
+                <QRCodeCanvas value={qrUrl} size={80} level="M" />
+                <span className="text-[8px] font-bold text-slate-600 mt-1">
+                  Scan for Entry
+                </span>
+              </div>
+            </div>
+
+            {/* ছাত্রের তথ্য: নাম, ক্লাস, সেকশন, রোল, গ্রুপ ও ইভেন্ট */}
+            <div className="border-t border-slate-400 pt-2 text-[11px] space-y-0.5 text-slate-800">
+              <div className="font-bold text-sm text-slate-900 truncate">
+                {item.studentName}
+              </div>
+              <div className="flex flex-wrap justify-between gap-x-2">
+                <span>
+                  <strong>Class:</strong> {item.studentClass || '-'}
+                  {item.section ? ` (${item.section})` : ''}
+                </span>
+                <span>
+                  <strong>Roll:</strong> {item.roll || '-'}
+                </span>
+              </div>
+              <div>
+                <strong>Group:</strong> {item.group || '-'}
+              </div>
+              <div>
+                <strong>Events:</strong> {eventList || '-'}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+)}
+ 
       {/* সিঙ্গেল সার্চ করে Edit করার Modal */}
       {showEditSearchModal && (
         <div className="print:hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
