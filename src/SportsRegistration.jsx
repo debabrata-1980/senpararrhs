@@ -839,7 +839,112 @@ export default function SportsRegistration({
       alert('ডিলিট করতে সমস্যা হয়েছে!');
     }
   };
+  const handlePrintBibCards = () => {
+    if (!displayList || displayList.length === 0) {
+      alert('প্রিন্ট করার জন্য কোনো ছাত্র/ছাত্রী পাওয়া যায়নি!');
+      return;
+    }
 
+    const origin = window.location.origin;
+    const cardsHtml = displayList
+      .map((item, idx) => {
+        const bibVal = String(item.bibNo || '-');
+        const qrUrl = `${origin}/?bib=${encodeURIComponent(bibVal)}`;
+        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrUrl)}`;
+        const eventList = Array.isArray(item.events)
+          ? item.events.join(', ')
+          : item.event || '-';
+        const pageBreak = (idx + 1) % 2 === 0 ? 'page-break-after: always;' : '';
+
+        return `
+          <div class="card" style="${pageBreak}">
+            <div class="header">
+              <div class="school">Senpara Radharani High School (H.S.)</div>
+              <div class="sub">Annual Sports ${year} • Participant Bib Card</div>
+            </div>
+            <div class="middle">
+              <div class="bib-box">
+                <div class="bib-label">Bib No.</div>
+                <div class="bib-num">${bibVal}</div>
+              </div>
+              <div class="qr-box">
+                <img src="${qrImg}" alt="QR" />
+                <div>Scan for Entry</div>
+              </div>
+            </div>
+            <div class="footer">
+              <div class="row">
+                <span class="name">${item.studentName || ''}</span>
+                <span class="meta">Class: ${item.studentClass || '-'}${item.section ? ` (${item.section})` : ''} | Roll: ${item.roll || '-'}</span>
+              </div>
+              <div class="row2">
+                <span><strong>Group:</strong> ${item.group || '-'}</span>
+                <span><strong>Events:</strong> ${eventList}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const printWin = window.open('', '_blank', 'width=900,height=700');
+    if (!printWin) {
+      alert('পপ-আপ ব্লক করা আছে। দয়া করে ব্রাউজারে Pop-up allow করুন।');
+      return;
+    }
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Bib Cards - ${year}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #fff; }
+            .card {
+              width: 100%;
+              height: 128mm;
+              border: 3px solid #0f172a;
+              border-radius: 14px;
+              padding: 18px 22px;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+              margin-bottom: 10mm;
+              page-break-inside: avoid;
+            }
+            .header { text-align: center; border-bottom: 2px solid #94a3b8; padding-bottom: 8px; }
+            .school { font-size: 20px; font-weight: 900; text-transform: uppercase; color: #0f172a; }
+            .sub { font-size: 13px; font-weight: 700; color: #475569; margin-top: 2px; }
+            .middle { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: auto 0; }
+            .bib-box { flex: 1; text-align: center; }
+            .bib-label { font-size: 15px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 2px; }
+            .bib-num { font-size: 125px; font-weight: 900; line-height: 1; color: #0f172a; }
+            .qr-box { text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
+            .qr-box img { width: 125px; height: 125px; display: block; }
+            .qr-box div { font-size: 10px; font-weight: 700; color: #334155; margin-top: 4px; }
+            .footer { border-top: 2px solid #94a3b8; padding-top: 10px; color: #0f172a; }
+            .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+            .name { font-size: 20px; font-weight: 900; text-transform: uppercase; }
+            .meta { font-size: 15px; font-weight: 700; }
+            .row2 { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+          </style>
+        </head>
+        <body>
+          ${cardsHtml}
+          <script>
+            window.onload = function() {
+              setTimeout(function() { window.print(); }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWin.document.close();
+  };
+
+  
   // এন্ট্রি সার্চ করে Edit করার রেজাল্ট লিস্ট
   const editSearchResults = useMemo(() => {
     const q = editSearchQuery.toLowerCase().trim();
@@ -1399,10 +1504,8 @@ export default function SportsRegistration({
             </button>
             <button
   type="button"
-  onClick={() => {
-    setPrintMode('bib');
-    setTimeout(() => window.print(), 300);
-  }}
+  onClick={handlePrintBibCards}
+
   className="flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
 >
   <Printer className="w-4 h-4" />
