@@ -918,38 +918,46 @@ export default function SportsRegistration({
             .school { font-size: 20px; font-weight: 900; text-transform: uppercase; color: #0f172a; }
             .sub { font-size: 13px; font-weight: 700; color: #475569; margin-top: 2px; }
           .middle {
+.middle {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
   flex: 1;
   overflow: hidden;
-  padding: 4px 0;
+  padding: 0;
 }
 .bib-box {
+  position: relative;
   flex: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100%;
 }
 .bib-label {
-  font-size: 14px;
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
   font-weight: 800;
   text-transform: uppercase;
   color: #64748b;
   letter-spacing: 2px;
-  margin-bottom: -10px;
+  margin: 0;
+  white-space: nowrap;
 }
 .bib-num {
-  font-size: 290px;
+  font-size: 320px;
   font-weight: 900;
-  line-height: 0.78;
+  line-height: 0.72;
   color: #0f172a;
   margin: 0;
-  padding: 0;
+  padding-top: 12px;
 }
+
 
             .qr-box { text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
             .qr-box img { width: 125px; height: 125px; display: block; }
