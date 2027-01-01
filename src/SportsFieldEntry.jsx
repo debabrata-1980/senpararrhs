@@ -79,6 +79,8 @@ export default function SportsFieldEntry({
     groups: DEFAULT_GROUPS,
     events: DEFAULT_EVENTS,
   });
+  const [groupEventsMap, setGroupEventsMap] = useState({});
+
   const [pinInput, setPinInput] = useState('');
   const [isUnlocked, setIsUnlocked] = useState(!isTeacherMode);
   const [pinError, setPinError] = useState('');
@@ -379,32 +381,6 @@ export default function SportsFieldEntry({
 
     return true;
   };
-  // নির্বাচিত গ্রুপ অনুযায়ী শুধুমাত্র সেই গ্রুপের খেলাগুলো অটো-ফেচ করা
-  const filteredEventsByGroup = useMemo(() => {
-    if (!group) return EVENT_OPTIONS;
-
-    const targetYr = String(year || '').trim();
-    const targetGrp = String(group || '')
-      .trim()
-      .toLowerCase();
-
-    const evSet = new Set();
-    registrations.forEach((r) => {
-      const sameYr = !r.year || String(r.year).trim() === targetYr;
-      const sameGrp =
-        String(r.group || '')
-          .trim()
-          .toLowerCase() === targetGrp;
-      if (sameYr && sameGrp && Array.isArray(r.events)) {
-        r.events.forEach((ev) => {
-          if (ev) evSet.add(ev.trim());
-        });
-      }
-    });
-
-    // ওই গ্রুপে রেজিস্টার্ড খেলা পাওয়া গেলে শুধু সেগুলোই দেখাবে
-    return evSet.size > 0 ? Array.from(evSet).sort() : EVENT_OPTIONS;
-  }, [group, year, registrations]);
 
   // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
@@ -431,6 +407,29 @@ export default function SportsFieldEntry({
       () => {}
     );
     return () => unsub();
+  }, [db, appId]);
+
+  // গ্রুপ অনুযায়ী নির্দিষ্ট খেলাগুলো লাইভ লোড (sports_settings/groupEvents)
+  useEffect(() => {
+    if (!db || !appId) return;
+    const unsubGroupEvents = onSnapshot(
+      doc(
+        db,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'sports_settings',
+        'groupEvents'
+      ),
+      (snap) => {
+        if (snap.exists()) {
+          setGroupEventsMap(snap.data() || {});
+        }
+      },
+      () => {}
+    );
+    return () => unsubGroupEvents();
   }, [db, appId]);
 
   // ২. SportsRegistration-এর গ্রুপ ও ইভেন্ট লিস্ট লাইভ সিঙ্ক (sports_config/lists)
@@ -511,6 +510,39 @@ export default function SportsFieldEntry({
     Array.isArray(settings.events) && settings.events.length > 0
       ? settings.events
       : DEFAULT_EVENTS;
+  // নির্বাচিত গ্রুপ অনুযায়ী প্রথমে Settings (groupEvents), না থাকলে Registration বা সব ইভেন্ট দেখানো
+  const filteredEventsByGroup = useMemo(() => {
+    if (!group) return EVENT_OPTIONS;
+
+    // ১. প্রথমেই SportsSettings-এর নির্দিষ্ট groupEvents থেকে খেলা নেওয়া
+    const mappedEvents = groupEventsMap[group];
+    if (Array.isArray(mappedEvents) && mappedEvents.length > 0) {
+      return mappedEvents;
+    }
+
+    // ২. যদি settings-এ ওই গ্রুপের খেলা সেট করা না থাকে, তবে registrations থেকে খোঁজা
+    const targetYr = String(year || '').trim();
+    const targetGrp = String(group || '')
+      .trim()
+      .toLowerCase();
+    const evSet = new Set();
+
+    registrations.forEach((r) => {
+      const sameYr = !r.year || String(r.year).trim() === targetYr;
+      const sameGrp =
+        String(r.group || '')
+          .trim()
+          .toLowerCase() === targetGrp;
+      if (sameYr && sameGrp && Array.isArray(r.events)) {
+        r.events.forEach((ev) => {
+          if (ev) evSet.add(ev.trim());
+        });
+      }
+    });
+
+    // ৩. কোথাও না পাওয়া গেলে সব ইভেন্ট (EVENT_OPTIONS) দেখাবে
+    return evSet.size > 0 ? Array.from(evSet).sort() : EVENT_OPTIONS;
+  }, [group, year, registrations, groupEventsMap, EVENT_OPTIONS]);
 
   // নির্বাচিত ইভেন্ট ও গ্রুপের সব রেজিস্টার্ড তালিকা (Quick Bib-এর জন্য)
   const eventParticipants = useMemo(() => {
