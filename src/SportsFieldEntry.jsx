@@ -66,6 +66,7 @@ export default function SportsFieldEntry({
   onBack,
   isTeacherMode = false,
   urlBib = '',
+  urlYear = '',
 }) {
   const baseCol = (colName) =>
     collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -82,6 +83,7 @@ export default function SportsFieldEntry({
   const [pinError, setPinError] = useState('');
 
   const [year, setYear] = useState(String(new Date().getFullYear()));
+
   const [eventName, setEventName] = useState('');
   const [group, setGroup] = useState('');
   const [eventDate, setEventDate] = useState(
