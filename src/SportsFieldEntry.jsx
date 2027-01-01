@@ -84,11 +84,10 @@ export default function SportsFieldEntry({
   const [pinError, setPinError] = useState('');
 
   const [year, setYear] = useState(() => {
-  const p = new URLSearchParams(window.location.search).get('year');
-  return p || urlYear || '2026';
-});
-const [submittedEvents, setSubmittedEvents] = useState([]);
-
+    const p = new URLSearchParams(window.location.search).get('year');
+    return p || urlYear || '2026';
+  });
+  const [submittedEvents, setSubmittedEvents] = useState([]);
 
   const [eventName, setEventName] = useState('');
   const [group, setGroup] = useState('');
@@ -131,7 +130,7 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
   });
 
   const [saving, setSaving] = useState(false);
-    // QR স্ক্যান মোডের জন্য স্টেট
+  // QR স্ক্যান মোডের জন্য স্টেট
   const [scanSelectedEvent, setScanSelectedEvent] = useState('');
   const [scanPosition, setScanPosition] = useState('1st');
 
@@ -140,7 +139,9 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
     if (!urlBib) return '';
     const raw = String(urlBib).trim();
     if (raw.includes('bib=')) {
-      return (new URLSearchParams(raw.split('?')[1] || '').get('bib') || '').trim();
+      return (
+        new URLSearchParams(raw.split('?')[1] || '').get('bib') || ''
+      ).trim();
     }
     return raw;
   }, [urlBib]);
@@ -155,7 +156,9 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
       registrations.find((r) => {
         const yearMatch = !r.year || String(r.year).trim() === targetYr;
         const bibMatch =
-          String(r.bibNo || r.chestNo || '').trim().toLowerCase() === targetBib;
+          String(r.bibNo || r.chestNo || '')
+            .trim()
+            .toLowerCase() === targetBib;
         return yearMatch && bibMatch;
       }) || null
     );
@@ -176,7 +179,9 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
     setStatusMsg(null);
     try {
       const grp = scannedParticipant.group || '';
-      const docId = `${sanitizeId(year)}_${sanitizeId(scanSelectedEvent)}_${sanitizeId(grp)}`;
+      const docId = `${sanitizeId(year)}_${sanitizeId(
+        scanSelectedEvent
+      )}_${sanitizeId(grp)}`;
       const existingResult = resultsList.find((r) => r.id === docId);
 
       const posLabel =
@@ -188,25 +193,42 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
 
       const newWinner = {
         position: posLabel,
-        name: (scannedParticipant.studentName || scannedParticipant.name || '').trim(),
-        bibNo: String(scannedParticipant.bibNo || scannedParticipant.chestNo || '').trim(),
+        name: (
+          scannedParticipant.studentName ||
+          scannedParticipant.name ||
+          ''
+        ).trim(),
+        bibNo: String(
+          scannedParticipant.bibNo || scannedParticipant.chestNo || ''
+        ).trim(),
         isExStudent: Boolean(
-          scannedParticipant.isExStudent || scannedParticipant.studentType === 'ex'
+          scannedParticipant.isExStudent ||
+            scannedParticipant.studentType === 'ex'
         ),
         studentClass: scannedParticipant.studentClass || '',
         section: scannedParticipant.section || 'A',
-        rollNo: String(scannedParticipant.rollNo || scannedParticipant.roll || ''),
+        rollNo: String(
+          scannedParticipant.rollNo || scannedParticipant.roll || ''
+        ),
         admissionYear: String(scannedParticipant.admissionYear || ''),
         isSpotEntry: false,
       };
-         // সরাসরি লাইভ resultsList থেকে year, eventName ও group মিলিয়ে আগের রেজাল্ট খোঁজা
+      // সরাসরি লাইভ resultsList থেকে year, eventName ও group মিলিয়ে আগের রেজাল্ট খোঁজা
       const matchedResult = resultsList.find(
         (r) =>
           String(r.year) === String(year) &&
-          String(r.eventName || '').trim().toLowerCase() ===
-            String(scanSelectedEvent || '').trim().toLowerCase() &&
-          String(r.group || '').trim().toLowerCase() ===
-            String(grp || '').trim().toLowerCase()
+          String(r.eventName || '')
+            .trim()
+            .toLowerCase() ===
+            String(scanSelectedEvent || '')
+              .trim()
+              .toLowerCase() &&
+          String(r.group || '')
+            .trim()
+            .toLowerCase() ===
+            String(grp || '')
+              .trim()
+              .toLowerCase()
       );
 
       const existingPosWinner = Array.isArray(matchedResult?.winners)
@@ -227,7 +249,6 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
         setSaving(false);
         return;
       }
-
 
       // আগের রেজাল্টে অন্য কেউ অন্য পজিশনে থাকলে সেগুলো অক্ষত রেখে শুধু এই পজিশনটি আপডেট করা
       const prevWinners = Array.isArray(existingResult?.winners)
@@ -275,7 +296,6 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
         return;
       }
 
-      
       await setDoc(
         resultRef,
         {
@@ -297,8 +317,9 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
         type: 'success',
         text: `সেভ হয়েছে: ${scanSelectedEvent} (${grp}) — ${posLabel}`,
       });
-            setSubmittedEvents((prev) => (prev.includes(scanSelectedEvent) ? prev : [...prev, scanSelectedEvent]));
-
+      setSubmittedEvents((prev) =>
+        prev.includes(scanSelectedEvent) ? prev : [...prev, scanSelectedEvent]
+      );
     } catch (err) {
       console.error(err);
       setStatusMsg({
@@ -1033,7 +1054,9 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
       <div className="max-w-md mx-auto p-4 bg-slate-50 min-h-screen space-y-4">
         <div className="bg-[#0F294A] text-white rounded-2xl p-4 text-center shadow">
           <h2 className="font-bold text-lg">Sports Field Entry (QR)</h2>
-          <p className="text-xs text-slate-200">Senpara Radharani High School (H.S.)</p>
+          <p className="text-xs text-slate-200">
+            Senpara Radharani High School (H.S.)
+          </p>
         </div>
 
         {statusMsg && (
@@ -1050,7 +1073,8 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
 
         {!scannedParticipant ? (
           <div className="bg-white rounded-2xl p-6 text-center shadow border text-sm text-slate-600">
-            Bib নং <strong>#{cleanScannedBib}</strong> ({year})-এর কোনো রেজিস্ট্রেশন পাওয়া যায়নি।
+            Bib নং <strong>#{cleanScannedBib}</strong> ({year})-এর কোনো
+            রেজিস্ট্রেশন পাওয়া যায়নি।
           </div>
         ) : (
           <div className="bg-white rounded-2xl p-4 shadow border space-y-4">
@@ -1065,9 +1089,12 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
                 </span>
               </div>
               <p className="text-slate-600 text-xs">
-                ক্লাস: <strong>{scannedParticipant.studentClass || '-'}</strong> | সেকশন:{' '}
-                <strong>{scannedParticipant.section || 'A'}</strong> | রোল:{' '}
-                <strong>{scannedParticipant.rollNo || scannedParticipant.roll || '-'}</strong>
+                ক্লাস: <strong>{scannedParticipant.studentClass || '-'}</strong>{' '}
+                | সেকশন: <strong>{scannedParticipant.section || 'A'}</strong> |
+                রোল:{' '}
+                <strong>
+                  {scannedParticipant.rollNo || scannedParticipant.roll || '-'}
+                </strong>
               </p>
               <p className="text-slate-600 text-xs">
                 গ্রুপ: <strong>{scannedParticipant.group || '-'}</strong>
@@ -1120,30 +1147,32 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
               </div>
             </div>
 
-          <button
-  type="button"
-  disabled={!scanSelectedEvent || saving || submittedEvents.includes(scanSelectedEvent)}
-  onClick={handleQuickScanSubmit}
-  className={`w-full py-3 text-white font-bold rounded-xl disabled:opacity-50 ${
-    submittedEvents.includes(scanSelectedEvent)
-      ? 'bg-gray-400 cursor-not-allowed'
-      : 'bg-[#0F294A]'
-  }`}
->
-  {submittedEvents.includes(scanSelectedEvent)
-    ? 'সাবমিট করা হয়েছে (Locked)'
-    : saving
-    ? 'সেভ হচ্ছে...'
-    : 'সাবমিট করুন'}
-</button>
-
+            <button
+              type="button"
+              disabled={
+                !scanSelectedEvent ||
+                saving ||
+                submittedEvents.includes(scanSelectedEvent)
+              }
+              onClick={handleQuickScanSubmit}
+              className={`w-full py-3 text-white font-bold rounded-xl disabled:opacity-50 ${
+                submittedEvents.includes(scanSelectedEvent)
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : 'bg-[#0F294A]'
+              }`}
+            >
+              {submittedEvents.includes(scanSelectedEvent)
+                ? 'সাবমিট করা হয়েছে (Locked)'
+                : saving
+                ? 'সেভ হচ্ছে...'
+                : 'সাবমিট করুন'}
+            </button>
           </div>
         )}
       </div>
     );
   }
 
-  
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 bg-slate-50 min-h-screen pb-16">
       {/* হেডার */}
