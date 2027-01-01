@@ -86,6 +86,7 @@ export default function SportsFieldEntry({
   const p = new URLSearchParams(window.location.search).get('year');
   return p || urlYear || '2026';
 });
+const [submittedEvents, setSubmittedEvents] = useState([]);
 
 
   const [eventName, setEventName] = useState('');
@@ -242,6 +243,8 @@ export default function SportsFieldEntry({
         type: 'success',
         text: `সেভ হয়েছে: ${scanSelectedEvent} (${grp}) — ${posLabel}`,
       });
+            setSubmittedEvents((prev) => (prev.includes(scanSelectedEvent) ? prev : [...prev, scanSelectedEvent]));
+
     } catch (err) {
       console.error(err);
       setStatusMsg({
@@ -1063,14 +1066,23 @@ export default function SportsFieldEntry({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={!scanSelectedEvent || saving}
-              onClick={handleQuickScanSubmit}
-              className="w-full py-3 bg-[#0F294A] text-white font-bold rounded-xl disabled:opacity-50"
-            >
-              {saving ? 'সেভ হচ্ছে...' : 'সাবমিট করুন'}
-            </button>
+          <button
+  type="button"
+  disabled={!scanSelectedEvent || saving || submittedEvents.includes(scanSelectedEvent)}
+  onClick={handleQuickScanSubmit}
+  className={`w-full py-3 text-white font-bold rounded-xl disabled:opacity-50 ${
+    submittedEvents.includes(scanSelectedEvent)
+      ? 'bg-gray-400 cursor-not-allowed'
+      : 'bg-[#0F294A]'
+  }`}
+>
+  {submittedEvents.includes(scanSelectedEvent)
+    ? 'সাবমিট করা হয়েছে (Locked)'
+    : saving
+    ? 'সেভ হচ্ছে...'
+    : 'সাবমিট করুন'}
+</button>
+
           </div>
         )}
       </div>
