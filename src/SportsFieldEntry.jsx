@@ -381,6 +381,22 @@ export default function SportsFieldEntry({
 
     return true;
   };
+  // ক্লাস অনুযায়ী সঠিক সেকশন লিস্ট দেওয়া
+  const getSectionsForClass = (cls) => {
+    const c = String(cls || '')
+      .toUpperCase()
+      .trim();
+    if (['V', 'VI', 'VII', 'VIII', 'IX'].includes(c)) {
+      return ['A', 'B'];
+    }
+    if (c === 'X') {
+      return ['A', 'OLD A']; // ২০২৭-এর পুরোনো X-এর জন্য OLD A
+    }
+    if (['XI', 'XII'].includes(c)) {
+      return ['A'];
+    }
+    return ['A', 'B'];
+  };
 
   // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
@@ -872,6 +888,15 @@ export default function SportsFieldEntry({
   const updateSpotField = (field, value) => {
     setSpotData((prev) => {
       const updated = { ...prev, [field]: value };
+
+      // ক্লাস বদলালে সেকশনটি ওই ক্লাসের প্রথম বৈধ সেকশনে রিসেট করা
+      if (field === 'studentClass') {
+        const validSecs = getSectionsForClass(value);
+        if (!validSecs.includes(updated.section)) {
+          updated.section = validSecs[0] || 'A';
+        }
+      }
+
       if (!updated.isExStudent) {
         const cls = String(updated.studentClass || '')
           .trim()
@@ -880,17 +905,35 @@ export default function SportsFieldEntry({
           .trim()
           .toLowerCase();
         const roll = String(updated.rollNo || '').trim();
+        const targetYr = String(year || '').trim();
+
         if (cls && roll) {
-          const match = students.find(
-            (s) =>
-              String(s.studentClass || s.class || '')
-                .trim()
-                .toLowerCase() === cls &&
-              String(s.section || s.sec || 'A')
-                .trim()
-                .toLowerCase() === sec &&
-              String(s.rollNo || s.roll || '').trim() === roll
-          );
+          const match = students.find((s) => {
+            const sCls = String(s.studentClass || s.class || '')
+              .trim()
+              .toLowerCase();
+            const sSec = String(s.section || s.sec || 'A')
+              .trim()
+              .toLowerCase();
+            const sRoll = String(s.rollNo || s.roll || '').trim();
+            const sSess = String(s.session || s.year || '').trim();
+
+            // সেশন ম্যাচিং: 2027-এ খুঁজলে 2026 ও 2026-2027-কেও গ্রহণ করবে
+            const isSessionMatch =
+              !sSess ||
+              sSess.includes(targetYr) ||
+              (targetYr === '2027' && sSess === '2026');
+
+            // পুরোনো X-এর ক্ষেত্রে 'old a' / 'a' ম্যাচিং
+            const isSecMatch =
+              sSec === sec ||
+              (cls === 'x' && sec === 'old a' && sSec.includes('old'));
+
+            return (
+              sCls === cls && isSecMatch && sRoll === roll && isSessionMatch
+            );
+          });
+
           if (match) {
             updated.name =
               match.name || match.studentName || match.fullName || '';
@@ -1913,7 +1956,7 @@ export default function SportsFieldEntry({
                     onChange={(e) => updateSpotField('section', e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
                   >
-                    {['A', 'B', 'C', 'D'].map((s) => (
+                    {getSectionsForClass(spotData.studentClass).map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
