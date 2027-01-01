@@ -82,7 +82,11 @@ export default function SportsFieldEntry({
   const [isUnlocked, setIsUnlocked] = useState(!isTeacherMode);
   const [pinError, setPinError] = useState('');
 
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(() => {
+  const p = new URLSearchParams(window.location.search).get('year');
+  return p || urlYear || '2026';
+});
+
 
   const [eventName, setEventName] = useState('');
   const [group, setGroup] = useState('');
