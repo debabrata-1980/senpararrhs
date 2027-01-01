@@ -231,7 +231,7 @@ export default function SportsFieldEntry({
               .toLowerCase()
       );
 
-           const existingPosWinner = Array.isArray(matchedResult?.winners)
+      const existingPosWinner = Array.isArray(matchedResult?.winners)
         ? matchedResult.winners.find((w) =>
             String(w.position || '').startsWith(scanPosition.charAt(0))
           )
@@ -251,7 +251,6 @@ export default function SportsFieldEntry({
         setSaving(false);
         return;
       }
-
 
       // আগের রেজাল্টে অন্য কেউ অন্য পজিশনে থাকলে সেগুলো অক্ষত রেখে শুধু এই পজিশনটি আপডেট করা
       const prevWinners = Array.isArray(existingResult?.winners)
@@ -340,36 +339,72 @@ export default function SportsFieldEntry({
     .toLowerCase()
     .includes('ex-student');
   // গ্রুপ অনুযায়ী ছাত্রের ক্লাস ঠিক আছে কি না তা যাচাই করা
-const isClassAllowedInGroup = (studentClass, targetGroup) => {
-  const grp = String(targetGroup || '').toLowerCase();
-  const cls = String(studentClass || '').toUpperCase().trim();
+  const isClassAllowedInGroup = (studentClass, targetGroup) => {
+    const grp = String(targetGroup || '').toLowerCase();
+    const cls = String(studentClass || '')
+      .toUpperCase()
+      .trim();
 
-  if (!grp) return true;
-  if (grp.includes('ex-student')) {
-    return cls === 'EX-STUDENT' || cls.includes('EX');
-  }
+    if (!grp) return true;
+    if (grp.includes('ex-student')) {
+      return cls === 'EX-STUDENT' || cls.includes('EX');
+    }
 
-  // ক্লাস ৫ (Under-12 Boys/Girls (V))
-  if (grp.includes('(v)') || grp.includes('under-12')) {
-    return cls === 'V' || cls.startsWith('V-') || cls === '5';
-  }
-  // ক্লাস ৬-৭ (Under-14 (VI-VII))
-  if (grp.includes('vi-vii') || grp.includes('under-14')) {
-    return ['VI', 'VII', '6', '7'].some((c) => cls === c || cls.startsWith(c + '-'));
-  }
-  // ক্লাস ৮-৯ (Under-17 (VIII-IX))
-  if (grp.includes('viii-ix') || grp.includes('under-17')) {
-    return ['VIII', 'IX', '8', '9'].some((c) => cls === c || cls.startsWith(c + '-'));
-  }
-  // ক্লাস ১০-১২ (Under-19 (X(OLD)-XII))
-  if (grp.includes('x(old)-xii') || grp.includes('x-xii') || grp.includes('under-19')) {
-    return ['X', 'XI', 'XII', '10', '11', '12'].some((c) => cls === c || cls.startsWith(c + '-'));
-  }
+    // ক্লাস ৫ (Under-12 Boys/Girls (V))
+    if (grp.includes('(v)') || grp.includes('under-12')) {
+      return cls === 'V' || cls.startsWith('V-') || cls === '5';
+    }
+    // ক্লাস ৬-৭ (Under-14 (VI-VII))
+    if (grp.includes('vi-vii') || grp.includes('under-14')) {
+      return ['VI', 'VII', '6', '7'].some(
+        (c) => cls === c || cls.startsWith(c + '-')
+      );
+    }
+    // ক্লাস ৮-৯ (Under-17 (VIII-IX))
+    if (grp.includes('viii-ix') || grp.includes('under-17')) {
+      return ['VIII', 'IX', '8', '9'].some(
+        (c) => cls === c || cls.startsWith(c + '-')
+      );
+    }
+    // ক্লাস ১০-১২ (Under-19 (X(OLD)-XII))
+    if (
+      grp.includes('x(old)-xii') ||
+      grp.includes('x-xii') ||
+      grp.includes('under-19')
+    ) {
+      return ['X', 'XI', 'XII', '10', '11', '12'].some(
+        (c) => cls === c || cls.startsWith(c + '-')
+      );
+    }
 
-  return true;
-};
+    return true;
+  };
+  // নির্বাচিত গ্রুপ অনুযায়ী শুধুমাত্র সেই গ্রুপের খেলাগুলো অটো-ফেচ করা
+  const filteredEventsByGroup = useMemo(() => {
+    if (!group) return EVENT_OPTIONS;
 
-  
+    const targetYr = String(year || '').trim();
+    const targetGrp = String(group || '')
+      .trim()
+      .toLowerCase();
+
+    const evSet = new Set();
+    registrations.forEach((r) => {
+      const sameYr = !r.year || String(r.year).trim() === targetYr;
+      const sameGrp =
+        String(r.group || '')
+          .trim()
+          .toLowerCase() === targetGrp;
+      if (sameYr && sameGrp && Array.isArray(r.events)) {
+        r.events.forEach((ev) => {
+          if (ev) evSet.add(ev.trim());
+        });
+      }
+    });
+
+    // ওই গ্রুপে রেজিস্টার্ড খেলা পাওয়া গেলে শুধু সেগুলোই দেখাবে
+    return evSet.size > 0 ? Array.from(evSet).sort() : EVENT_OPTIONS;
+  }, [group, year, registrations]);
 
   // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
@@ -857,13 +892,16 @@ const isClassAllowedInGroup = (studentClass, targetGroup) => {
         : '',
       isSpotEntry: true,
     };
-if (!spotData.isExStudent && !isClassAllowedInGroup(spotData.studentClass, group)) {
-  setStatusMsg({
-    type: 'error',
-    text: `ভুল গ্রুপ! ক্লাস ${spotData.studentClass}-এর ছাত্রকে "${group}" গ্রুপে এন্ট্রি করা যাবে না!`,
-  });
-  return;
-}
+    if (
+      !spotData.isExStudent &&
+      !isClassAllowedInGroup(spotData.studentClass, group)
+    ) {
+      setStatusMsg({
+        type: 'error',
+        text: `ভুল গ্রুপ! ক্লাস ${spotData.studentClass}-এর ছাত্রকে "${group}" গ্রুপে এন্ট্রি করা যাবে না!`,
+      });
+      return;
+    }
 
     setWinners((prev) => ({ ...prev, [spotPos]: spotObj }));
     setShowSpotModal(false);
@@ -913,17 +951,17 @@ if (!spotData.isExStudent && !isClassAllowedInGroup(spotData.studentClass, group
   };
 
   // Save কনফার্মেশন ও ডেটাবেস সেভ (Spot Entry অটো-সিঙ্কসহ)
- const confirmAndSave = async () => {
-  setShowConfirmModal(false);
-  if (!eventName || !group) {
-    setStatusMsg({
-      type: 'error',
-      text: 'অনুগ্রহ করে ইভেন্ট এবং গ্রুপ—দুটোই নির্বাচন করুন!',
-    });
-    return;
-  }
-  setSaving(true);
-  setStatusMsg(null);
+  const confirmAndSave = async () => {
+    setShowConfirmModal(false);
+    if (!eventName || !group) {
+      setStatusMsg({
+        type: 'error',
+        text: 'অনুগ্রহ করে ইভেন্ট এবং গ্রুপ—দুটোই নির্বাচন করুন!',
+      });
+      return;
+    }
+    setSaving(true);
+    setStatusMsg(null);
 
     const entries = ['1st', '2nd', '3rd']
       .filter((pos) => winners[pos])
@@ -1329,37 +1367,51 @@ if (!spotData.isExStudent && !isClassAllowedInGroup(spotData.studentClass, group
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-              ইভেন্ট / খেলার নাম
-            </label>
-            <select
-              value={eventName}
-              onChange={(e) => handleEventChange(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:border-[#0F294A] font-medium"
-            >
-              <option value="">-- ইভেন্ট নির্বাচন করুন --</option>
-              {EVENT_OPTIONS.map((ev) => (
-                <option key={ev} value={ev}>
-                  {ev}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* ১. গ্রুপ / বিভাগ (এটি এখন ওপরে) */}
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">
               গ্রুপ / বিভাগ
             </label>
             <select
               value={group}
-              onChange={(e) => handleGroupChange(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:border-[#0F294A] font-medium"
+              onChange={(e) => {
+                handleGroupChange(e.target.value);
+                setEventName(''); // গ্রুপ বদলালে আগের খেলাটি ফাঁকা হয়ে যাবে
+              }}
+              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white"
             >
-              <option value="">-- গ্রুপ নির্বাচন করুন --</option>
-
+              <option value="">-- প্রথমে গ্রুপ নির্বাচন করুন --</option>
               {groups.map((g) => (
                 <option key={g} value={g}>
                   {g}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* ২. ইভেন্ট / খেলার নাম (গ্রুপ না দিলে disabled থাকবে) */}
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              ইভেন্ট / খেলার নাম
+            </label>
+            <select
+              value={eventName}
+              disabled={!group}
+              onChange={(e) => handleEventChange(e.target.value)}
+              className={`w-full border rounded-lg px-2.5 py-2 text-sm ${
+                !group
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                  : 'bg-white border-slate-300 text-slate-800'
+              }`}
+            >
+              <option value="">
+                {!group
+                  ? '-- আগে গ্রুপ নির্বাচন করুন --'
+                  : '-- ইভেন্ট নির্বাচন করুন --'}
+              </option>
+              {filteredEventsByGroup.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
                 </option>
               ))}
             </select>
@@ -1382,26 +1434,10 @@ if (!spotData.isExStudent && !isClassAllowedInGroup(spotData.studentClass, group
               {eventName} • {group}
             </span>
             {editingDocId && (
-  <div className="flex items-center gap-1.5 shrink-0">
-    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-black font-bold">
-      Edit Mode
-    </span>
-    <button
-      type="button"
-      onClick={() => {
-        setEditingDocId(null);
-        setEventName('');
-        setGroup('');
-        setWinners({ '1st': null, '2nd': null, '3rd': null });
-        setStatusMsg(null);
-      }}
-      className="text-[10px] px-2 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 font-bold border border-red-300"
-    >
-      বাতিল
-    </button>
-  </div>
-)}
-
+              <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-black font-bold">
+                Edit Mode
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs sm:text-sm">
