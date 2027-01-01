@@ -921,7 +921,7 @@ export default function SportsRegistration({
             .header { text-align: center; border-bottom: 2px solid #94a3b8; padding-bottom: 8px; }
             .school { font-size: 20px; font-weight: 900; text-transform: uppercase; color: #0f172a; }
             .sub { font-size: 13px; font-weight: 700; color: #475569; margin-top: 2px; }
-          .middle {
+        
 .middle {
   position: relative;
   display: flex;
