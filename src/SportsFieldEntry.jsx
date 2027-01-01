@@ -3,6 +3,7 @@ import {
   collection,
   doc,
   setDoc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   deleteDoc,
@@ -238,7 +239,31 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
         'sports_results',
         docId
       );
+      // সরাসরি Firebase থেকে বর্তমান রেজাল্টটি পড়ে চেক করা (আগের কোড না সরিয়ে)
+      const snap = await getDoc(resultRef);
+      const currentWinners =
+        snap.exists() && Array.isArray(snap.data().winners)
+          ? snap.data().winners
+          : [];
 
+      const livePosWinner = currentWinners.find(
+        (w) =>
+          String(w.position || '').startsWith(scanPosition.charAt(0)) &&
+          String(w.bibNo || '').trim() !== newWinner.bibNo
+      );
+
+      if (livePosWinner) {
+        setStatusMsg({
+          type: 'error',
+          text: `এই পজিশন (${scanPosition}) আগেই ${
+            livePosWinner.studentName || livePosWinner.name || ''
+          } (Bib #${livePosWinner.bibNo})-কে দেওয়া হয়েছে!`,
+        });
+        setSaving(false);
+        return;
+      }
+
+      
       await setDoc(
         resultRef,
         {
