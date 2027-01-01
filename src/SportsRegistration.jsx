@@ -867,7 +867,8 @@ export default function SportsRegistration({
             <div class="middle">
               <div class="bib-box">
                 <div class="bib-label">Bib No.</div>
-                <div class="bib-num">${bibVal}</div>
+               <div class="bib-num" style="font-size: ${bibSize};">${bibVal}</div>
+
 
               </div>
               <div class="qr-box">
