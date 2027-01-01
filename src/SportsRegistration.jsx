@@ -917,10 +917,10 @@ export default function SportsRegistration({
             .header { text-align: center; border-bottom: 2px solid #94a3b8; padding-bottom: 8px; }
             .school { font-size: 20px; font-weight: 900; text-transform: uppercase; color: #0f172a; }
             .sub { font-size: 13px; font-weight: 700; color: #475569; margin-top: 2px; }
-            .middle { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: auto 0; }
+            .middle { display: flex; align-items: center; justify-content: space-between; gap: 15px; flex: 1; }
             .bib-box { flex: 1; text-align: center; }
-            .bib-label { font-size: 15px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 2px; }
-            .bib-num { font-size: 125px; font-weight: 900; line-height: 1; color: #0f172a; }
+            .bib-label { font-size: 13px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 2px; margin-bottom: 0; }
+.bib-num { font-size: 210px; font-weight: 900; line-height: 0.85; color: #0f172a; margin: 0; }
             .qr-box { text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
             .qr-box img { width: 125px; height: 125px; display: block; }
             .qr-box div { font-size: 10px; font-weight: 700; color: #334155; margin-top: 4px; }
