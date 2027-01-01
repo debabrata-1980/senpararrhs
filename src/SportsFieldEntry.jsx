@@ -339,6 +339,37 @@ export default function SportsFieldEntry({
   const isExGroupSelected = String(group || '')
     .toLowerCase()
     .includes('ex-student');
+  // গ্রুপ অনুযায়ী ছাত্রের ক্লাস ঠিক আছে কি না তা যাচাই করা
+const isClassAllowedInGroup = (studentClass, targetGroup) => {
+  const grp = String(targetGroup || '').toLowerCase();
+  const cls = String(studentClass || '').toUpperCase().trim();
+
+  if (!grp) return true;
+  if (grp.includes('ex-student')) {
+    return cls === 'EX-STUDENT' || cls.includes('EX');
+  }
+
+  // ক্লাস ৫ (Under-12 Boys/Girls (V))
+  if (grp.includes('(v)') || grp.includes('under-12')) {
+    return cls === 'V' || cls.startsWith('V-') || cls === '5';
+  }
+  // ক্লাস ৬-৭ (Under-14 (VI-VII))
+  if (grp.includes('vi-vii') || grp.includes('under-14')) {
+    return ['VI', 'VII', '6', '7'].some((c) => cls === c || cls.startsWith(c + '-'));
+  }
+  // ক্লাস ৮-৯ (Under-17 (VIII-IX))
+  if (grp.includes('viii-ix') || grp.includes('under-17')) {
+    return ['VIII', 'IX', '8', '9'].some((c) => cls === c || cls.startsWith(c + '-'));
+  }
+  // ক্লাস ১০-১২ (Under-19 (X(OLD)-XII))
+  if (grp.includes('x(old)-xii') || grp.includes('x-xii') || grp.includes('under-19')) {
+    return ['X', 'XI', 'XII', '10', '11', '12'].some((c) => cls === c || cls.startsWith(c + '-'));
+  }
+
+  return true;
+};
+
+  
 
   // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
@@ -826,6 +857,13 @@ export default function SportsFieldEntry({
         : '',
       isSpotEntry: true,
     };
+if (!spotData.isExStudent && !isClassAllowedInGroup(spotData.studentClass, group)) {
+  setStatusMsg({
+    type: 'error',
+    text: `ভুল গ্রুপ! ক্লাস ${spotData.studentClass}-এর ছাত্রকে "${group}" গ্রুপে এন্ট্রি করা যাবে না!`,
+  });
+  return;
+}
 
     setWinners((prev) => ({ ...prev, [spotPos]: spotObj }));
     setShowSpotModal(false);
