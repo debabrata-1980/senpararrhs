@@ -849,6 +849,8 @@ export default function SportsRegistration({
     const cardsHtml = displayList
       .map((item, idx) => {
         const bibVal = String(item.bibNo || '-');
+        const bibSize = bibVal.length >= 3 ? '230px' : '320px';
+
         const qrUrl = `${origin}/?bib=${encodeURIComponent(bibVal)}`;
         const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrUrl)}`;
         const eventList = Array.isArray(item.events)
@@ -866,6 +868,7 @@ export default function SportsRegistration({
               <div class="bib-box">
                 <div class="bib-label">Bib No.</div>
                 <div class="bib-num">${bibVal}</div>
+
               </div>
               <div class="qr-box">
                 <img src="${qrImg}" alt="QR" />
@@ -959,7 +962,7 @@ export default function SportsRegistration({
 }
 
 
-            .qr-box { text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
+            .qr-box { flex-shrink: 0; text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
             .qr-box img { width: 125px; height: 125px; display: block; }
             .qr-box div { font-size: 10px; font-weight: 700; color: #334155; margin-top: 4px; }
             .footer { border-top: 2px solid #94a3b8; padding-top: 10px; color: #0f172a; }
