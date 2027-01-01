@@ -1401,7 +1401,7 @@ export default function SportsRegistration({
   type="button"
   onClick={() => {
     setPrintMode('bib');
-    setTimeout(() => window.print(), 150);
+    setTimeout(() => window.print(), 300);
   }}
   className="flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
 >
@@ -1549,7 +1549,7 @@ export default function SportsRegistration({
      
  {/* বিব কার্ড প্রিন্ট লেআউট (বড় বিব নম্বর + QR কোড + পূর্ণ তথ্য) */}
 {printMode === 'bib' && (
-  <div className="hidden print:block w-full">
+  <div className="w-full">
     <div className="flex flex-col gap-4">
       {displayList.map((item) => {
         const bibVal = item.bibNo || '';
