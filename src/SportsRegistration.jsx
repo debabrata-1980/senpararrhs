@@ -924,17 +924,20 @@ export default function SportsRegistration({
         
 .middle {
   position: relative;
-  display: flex;
+  display: flex !important;
+  flex-direction: row !important;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
   flex: 1;
+  width: 100%;
   overflow: hidden;
   padding: 0;
 }
 .bib-box {
   position: relative;
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -954,18 +957,33 @@ export default function SportsRegistration({
   white-space: nowrap;
 }
 .bib-num {
-  font-size: 320px;
   font-weight: 900;
   line-height: 0.72;
   color: #0f172a;
   margin: 0;
   padding-top: 12px;
 }
+.qr-box {
+  flex: 0 0 145px;
+  text-align: center;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px;
+  background: #fff;
+}
+.qr-box img {
+  width: 125px;
+  height: 125px;
+  display: block;
+  margin: 0 auto;
+}
+.qr-box div {
+  font-size: 10px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 4px;
+}
 
-
-            .qr-box { flex-shrink: 0; text-align: center; border: 2px solid #cbd5e1; border-radius: 10px; padding: 8px; }
-            .qr-box img { width: 125px; height: 125px; display: block; }
-            .qr-box div { font-size: 10px; font-weight: 700; color: #334155; margin-top: 4px; }
             .footer { border-top: 2px solid #94a3b8; padding-top: 10px; color: #0f172a; }
             .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
             .name { font-size: 20px; font-weight: 900; text-transform: uppercase; }
