@@ -851,7 +851,8 @@ export default function SportsRegistration({
         const bibVal = String(item.bibNo || '-');
         const bibSize = bibVal.length >= 3 ? '230px' : '320px';
 
-        const qrUrl = `${origin}/?bib=${encodeURIComponent(bibVal)}&year=${encodeURIComponent(year)}`;
+       const qrUrl = `${origin}/?bib=${encodeURIComponent(bibVal)}&year=${encodeURIComponent(year)}`;
+
 
         const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrUrl)}`;
         const eventList = Array.isArray(item.events)
