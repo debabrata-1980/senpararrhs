@@ -312,6 +312,7 @@ export default function SportsSection({
                     </span>
                     {ev.date && (
                       <span>• {ev.date.split('-').reverse().join('-')}</span>
+              )}
                   </div>
                 </div>
                 <span className="bg-[#0F294A] text-[#C9A24B] text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">
