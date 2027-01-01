@@ -212,6 +212,10 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('bib') || '';
   });
+  const [urlYear] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('year') || '';
+  });
 
   
   const showToast = (message, type = 'success') => {
@@ -666,6 +670,8 @@ export default function App() {
         students={students}
         
         urlBib={urlBib}
+          urlYear={urlYear}
+
         isTeacherMode={true}
       />
     );
