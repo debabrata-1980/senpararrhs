@@ -875,10 +875,17 @@ export default function SportsFieldEntry({
   };
 
   // Save কনফার্মেশন ও ডেটাবেস সেভ (Spot Entry অটো-সিঙ্কসহ)
-  const confirmAndSave = async () => {
-    setShowConfirmModal(false);
-    setSaving(true);
-    setStatusMsg(null);
+ const confirmAndSave = async () => {
+  setShowConfirmModal(false);
+  if (!eventName || !group) {
+    setStatusMsg({
+      type: 'error',
+      text: 'অনুগ্রহ করে ইভেন্ট এবং গ্রুপ—দুটোই নির্বাচন করুন!',
+    });
+    return;
+  }
+  setSaving(true);
+  setStatusMsg(null);
 
     const entries = ['1st', '2nd', '3rd']
       .filter((pos) => winners[pos])
