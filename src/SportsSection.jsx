@@ -310,7 +310,8 @@ export default function SportsSection({
                     <span className="flex items-center gap-1">
                       <Users className="w-3.5 h-3.5" /> {ev.group}
                     </span>
-                    {ev.date && <span>• {ev.date}</span>}
+                    {ev.date && (
+                      <span>• {ev.date.split('-').reverse().join('-')}</span>
                   </div>
                 </div>
                 <span className="bg-[#0F294A] text-[#C9A24B] text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">
