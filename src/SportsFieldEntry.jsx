@@ -1337,10 +1337,26 @@ export default function SportsFieldEntry({
               {eventName} • {group}
             </span>
             {editingDocId && (
-              <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-black font-bold shrink-0">
-                Edit Mode
-              </span>
-            )}
+  <div className="flex items-center gap-1.5 shrink-0">
+    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-black font-bold">
+      Edit Mode
+    </span>
+    <button
+      type="button"
+      onClick={() => {
+        setEditingDocId(null);
+        setEventName('');
+        setGroup('');
+        setWinners({ '1st': null, '2nd': null, '3rd': null });
+        setStatusMsg(null);
+      }}
+      className="text-[10px] px-2 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 font-bold border border-red-300"
+    >
+      বাতিল
+    </button>
+  </div>
+)}
+
           </div>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs sm:text-sm">
