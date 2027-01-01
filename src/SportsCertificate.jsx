@@ -1,591 +1,475 @@
-import React, { useState, useEffect } from 'react';
-import { Printer, X, Edit3, Check, Award } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  updateDoc,
+  deleteDoc,
+} from 'firebase/firestore';
+import {
+  Trophy,
+  Award,
+  Search,
+  Calendar,
+  Filter,
+  ClipboardEdit,
+  Users,
+  Trash2,
+} from 'lucide-react';
+import SportsCertificate from './SportsCertificate.jsx';
 
-export default function SportsCertificate({
-  winner,
-  eventInfo,
-  signatures = {},
+export default function SportsSection({
+  db,
+  appId,
   schoolLogo = '/logo.png',
-  onClose,
+  onOpenFieldEntry,
+  onBack,
+  selectedSession, //
 }) {
-  const [isEditing, setIsEditing] = useState(false);
+  const [results, setResults] = useState([]);
+  const [signatures, setSignatures] = useState({});
+  const [loading, setLoading] = useState(true);
 
-  // অটো-ফেচ হওয়া ডেটা লোকাল স্টেটে রাখা, যাতে প্রিন্টের আগে এডিট করা যায়
-  const [certData, setCertData] = useState({
-    name: '',
-    isExStudent: false,
-    studentClass: '',
-    section: 'A',
-    rollNo: '',
-    admissionYear: '',
-    position: '',
-    eventName: '',
-    group: '',
-    year: '',
-    date: '',
-    sig1Name: 'Partha Pratim Biswas',
-    sig1Title: "Teacher-In-Charge 'Games & Sports'",
-    sig2Name: 'Koyel Kundu',
-    sig2Title: 'Administrator',
-    sig3Name: 'Tuya Mandal',
-    sig3Title: 'Teacher-in-Charge',
-  });
-
+  // ফিল্টার স্টেট
+  const [selectedYear, setSelectedYear] = useState('All');
   useEffect(() => {
-    if (!winner) return;
-    setCertData({
-      name: winner.name || '',
-      isExStudent: Boolean(winner.isExStudent),
-      studentClass: winner.studentClass || '',
-      section: winner.section || 'A',
-      rollNo: winner.rollNo || '',
-      admissionYear: winner.admissionYear || '',
-      position: winner.position || '1st Place',
-      eventName: eventInfo?.eventName || 'Sports Event',
-      group: eventInfo?.group || '',
-      year: eventInfo?.year || String(new Date().getFullYear()),
-      date: eventInfo?.date || '',
-      sig1Name: signatures?.sig1Name || 'Partha Pratim Biswas',
-      sig1Title: signatures?.sig1Title || 'Physical Ed. Teacher',
-      sig2Name: signatures?.sig2Name || 'Koyel Kundu',
-      sig2Title: signatures?.sig2Title || 'Administrator',
-      sig3Name: signatures?.sig3Name || 'Tuya Mandal',
-      sig3Title: signatures?.sig3Title || 'Teacher-in-Charge',
+    if (selectedSession && selectedSession !== 'All') {
+      setSelectedYear(String(selectedSession));
+    } else {
+      setSelectedYear('All');
+    }
+  }, [selectedSession]);
+
+  const [selectedGroup, setSelectedGroup] = useState('All');
+  const [selectedEvent, setSelectedEvent] = useState('All');
+
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // সার্টিফিকেট প্রিভিউ স্টেট
+  const [certTarget, setCertTarget] = useState(null);
+
+  // Firestore থেকে স্পোর্টস রেজাল্ট ও স্বাক্ষর লোড করা
+  useEffect(() => {
+    if (!db || !appId) return;
+
+    const resultsRef = collection(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_results'
+    );
+
+    const unsubResults = onSnapshot(
+      resultsRef,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        // সাল ও ইভেন্টের নাম অনুযায়ী সাজানো
+        list.sort((a, b) => {
+          const yDiff = Number(b.year || 0) - Number(a.year || 0);
+          if (yDiff !== 0) return yDiff;
+          return String(a.eventName || a.event || '').localeCompare(
+            String(b.eventName || b.event || '')
+          );
+        });
+
+        setResults(list);
+        setLoading(false);
+      },
+      (err) => {
+        console.error(err);
+        setLoading(false);
+      }
+    );
+
+    const sigRef = doc(
+      db,
+      'artifacts',
+      appId,
+      'public',
+      'data',
+      'sports_settings',
+      'signatures'
+    );
+
+    const unsubSig = onSnapshot(
+      sigRef,
+      (snap) => {
+        if (snap.exists()) {
+          setSignatures(snap.data());
+        }
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubResults();
+      unsubSig();
+    };
+  }, [db, appId]);
+
+  // ইউনিক সাল ও গ্রুপের তালিকা
+  const years = useMemo(() => {
+    const s = new Set(results.map((r) => String(r.year)).filter(Boolean));
+    if (selectedSession && selectedSession !== 'All') {
+      s.add(String(selectedSession));
+    }
+    return ['All', ...Array.from(s).sort((a, b) => Number(b) - Number(a))];
+  }, [results, selectedSession]);
+
+  const groups = useMemo(() => {
+    const s = new Set(results.map((r) => r.group).filter(Boolean));
+    return ['All', ...Array.from(s)];
+  }, [results]);
+
+  // ড্রপডাউনের জন্য সব ইভেন্টের তালিকা
+  const eventsList = useMemo(() => {
+    const s = new Set(
+      results
+        .map((r) => String(r.eventName || r.event || '').trim())
+        .filter(Boolean)
+    );
+    return ['All', ...Array.from(s).sort()];
+  }, [results]);
+
+  // ফিল্টার করা রেজাল্ট
+  const filteredResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return results.filter((ev) => {
+      if (selectedYear !== 'All' && String(ev.year) !== selectedYear) {
+        return false;
+      }
+      if (selectedGroup !== 'All' && ev.group !== selectedGroup) {
+        return false;
+      }
+      if (
+        selectedEvent !== 'All' &&
+        String(ev.eventName || ev.event || '').trim() !== selectedEvent
+      ) {
+        return false;
+      }
+
+      if (q) {
+        const matchEvent = String(ev.eventName || '')
+          .toLowerCase()
+          .includes(q);
+        const matchWinner = (ev.winners || []).some((w) =>
+          String(w.name || '')
+            .toLowerCase()
+            .includes(q)
+        );
+        if (!matchEvent && !matchWinner) return false;
+      }
+      return true;
     });
-  }, [winner, eventInfo, signatures]);
+  }, [results, selectedYear, selectedGroup, selectedEvent, searchQuery]);
 
-  if (!winner) return null;
-
-  const handlePrint = () => {
-    setIsEditing(false);
-    setTimeout(() => window.print(), 100);
+  const getBadgeStyle = (pos) => {
+    const p = String(pos || '').toLowerCase();
+    if (p.includes('1st'))
+      return 'bg-amber-100 text-amber-900 border-amber-300';
+    if (p.includes('2nd'))
+      return 'bg-slate-200 text-slate-800 border-slate-300';
+    if (p.includes('3rd'))
+      return 'bg-orange-100 text-orange-900 border-orange-300';
+    return 'bg-blue-50 text-blue-800 border-blue-200';
   };
 
-  // তারিখ DD/MM/YYYY ফরম্যাটে দেখানো
-  const formattedDate = certData.date
-    ? certData.date.includes('-')
-      ? certData.date.split('-').reverse().join('/')
-      : certData.date
-    : '';
-
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-start py-10 bg-black/80 p-2 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0">
-      {/* প্রিন্টের সময় লুকানো কন্ট্রোল বার */}
-      <div className="fixed top-4 right-4 z-50 flex flex-wrap gap-2 print:hidden">
-        <button
-          onClick={() => setIsEditing((prev) => !prev)}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg shadow-lg font-medium transition cursor-pointer ${
-            isEditing
-              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              : 'bg-amber-500 hover:bg-amber-600 text-white'
-          }`}
-        >
-          {isEditing ? (
-            <Check className="w-4 h-4" />
-          ) : (
-            <Edit3 className="w-4 h-4" />
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-6 h-[calc(100vh-80px)] overflow-y-auto p-4 md:p-6">
+      {/* হেডার ব্যানার */}
+      <div className="bg-orange-400 text-white rounded-2xl px-5 py-3 shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-orange-500/30 print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-white/95 border border-white shadow-sm flex items-center justify-center shrink-0">
+            <Trophy className="w-6 h-6 text-amber-600" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-wide leading-tight">
+              Annual Sports & Results
+            </h1>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug">
+              সাল অনুযায়ী ফলাফল ও সার্টিফিকেট
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 print:hidden">
+          {/* নতুন Print Results বাটন */}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center justify-center gap-2 bg-white hover:bg-slate-100 text-[#0F294A] font-bold px-4 py-2.5 rounded-xl shadow transition cursor-pointer text-sm shrink-0"
+          >
+            🖨️ Print Results
+          </button>
+          {onOpenFieldEntry && (
+            <button
+              onClick={onOpenFieldEntry}
+              className="bg-[#0F294A] text-white hover:bg-[#1a3e6e] font-semibold px-4 py-2 rounded-xl shadow-md flex items-center gap-2 transition cursor-pointer"
+            >
+              <ClipboardEdit className="w-4 h-4" />
+              Field Entry (Teachers)
+            </button>
           )}
-          {isEditing ? 'Done Editing' : 'Edit Text'}
-        </button>
-
-        <button
-          onClick={handlePrint}
-          className="flex items-center gap-2 bg-[#0F294A] hover:bg-[#1a3e6e] text-white px-4 py-2 rounded-lg shadow-lg font-medium transition cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          Print / Save PDF
-        </button>
-
-        <button
-          onClick={onClose}
-          className="flex items-center gap-1 bg-white hover:bg-gray-100 text-gray-800 px-3 py-2 rounded-lg shadow-lg font-medium transition cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-          Close
-        </button>
+        </div>
+      </div>
+      {/* প্রিন্ট করার সময় শুধুমাত্র কাগজে এই হেডারটি দেখাবে */}
+      <div className="hidden print:block text-center mb-6 border-b-2 border-black pb-3">
+        <h1 className="text-2xl font-extrabold uppercase tracking-wide text-black">
+          SENPARA RADHARANI HIGH SCHOOL (H.S.)
+        </h1>
+        <p className="text-sm font-semibold text-gray-700">
+          P.O. – Senpara, Karimpur, Dist. – Nadia, West Bengal | ESTD: 1970
+        </p>
+        <h2 className="text-lg font-bold mt-2 uppercase text-black">
+          Annual Sports Meet – {filteredResults[0]?.year || '2026'} (Final
+          Result Sheet)
+        </h2>
       </div>
 
-      {/* অটো-ফেচ হওয়া তথ্য এডিট করার প্যানেল (প্রিন্টে দেখাবে না) */}
-      {isEditing && (
-        <div className="print:hidden fixed left-4 top-4 z-50 w-72 max-h-[88vh] overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
-          <h3 className="font-bold text-sm text-[#0F294A] border-b pb-1.5">
-            সার্টিফিকেটের লেখা এডিট করুন
-          </h3>
+      {/* সার্চ ও ফিল্টার বার */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="ছাত্র/ছাত্রী বা খেলার নাম লিখুন..."
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:border-[#0F294A]"
+          />
+        </div>
 
-          <div>
-            <label className="font-semibold text-slate-600">বিজয়ীর নাম</label>
-            <input
-              type="text"
-              value={certData.name}
-              onChange={(e) =>
-                setCertData({ ...certData, name: e.target.value })
-              }
-              className="w-full border rounded px-2 py-1 mt-0.5"
-            />
-          </div>
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-[#0F294A] shrink-0" />
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="w-full py-2 px-3 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0F294A]"
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y === 'All' ? 'সকল সাল (All Years)' : `সাল: ${y}`}
+              </option>
+            ))}
+          </select>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-semibold text-slate-600">
-                স্থান (Position)
-              </label>
-              <input
-                type="text"
-                value={certData.position}
-                onChange={(e) =>
-                  setCertData({ ...certData, position: e.target.value })
-                }
-                className="w-full border rounded px-2 py-1 mt-0.5"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-slate-600">সাল (Year)</label>
-              <input
-                type="text"
-                value={certData.year}
-                onChange={(e) =>
-                  setCertData({ ...certData, year: e.target.value })
-                }
-                className="w-full border rounded px-2 py-1 mt-0.5"
-              />
-            </div>
-          </div>
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-[#0F294A] shrink-0" />
+          <select
+            value={selectedGroup}
+            onChange={(e) => setSelectedGroup(e.target.value)}
+            className="w-full py-2 px-3 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:border-[#0F294A]"
+          >
+            {groups.map((g) => (
+              <option key={g} value={g}>
+                {g === 'All' ? 'সকল গ্রুপ (All Groups)' : g}
+              </option>
+            ))}
+          </select>
+        </div>
+        <select
+          value={selectedEvent}
+          onChange={(e) => setSelectedEvent(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-700 outline-none cursor-pointer focus:border-[#0F294A]"
+        >
+          {eventsList.map((evName) => (
+            <option key={evName} value={evName}>
+              {evName === 'All' ? 'সকল ইভেন্ট (All Events)' : evName}
+            </option>
+          ))}
+        </select>
+      </div>
 
-          {!certData.isExStudent ? (
-            <div className="grid grid-cols-3 gap-1.5">
-              <div>
-                <label className="font-semibold text-slate-600">Class</label>
-                <input
-                  type="text"
-                  value={certData.studentClass}
-                  onChange={(e) =>
-                    setCertData({ ...certData, studentClass: e.target.value })
-                  }
-                  className="w-full border rounded px-2 py-1 mt-0.5"
-                />
+      {/* রেজাল্ট তালিকা */}
+      {loading ? (
+        <div className="text-center py-12 text-slate-500 text-sm">
+          ফলাফল লোড হচ্ছে...
+        </div>
+      ) : filteredResults.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">
+          <Trophy className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+          <p className="font-medium text-sm">কোনো খেলার ফলাফল পাওয়া যায়নি।</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-1 print:gap-2">
+          {filteredResults.map((ev) => (
+            <div
+              key={ev.id}
+              className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition"
+            >
+              <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-start justify-between gap-2 print:px-2 print:py-1">
+                <div>
+                  <h3 className="font-bold text-[#0F294A] text-base">
+                    {ev.eventName}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+                    <span className="flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5" /> {ev.group}
+                    </span>
+                    {ev.date && (
+                      <span>• {ev.date.split('-').reverse().join('-')}</span>
+                    )}
+                  </div>
+                </div>
+                <span className="bg-[#0F294A] text-[#C9A24B] text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">
+                  {ev.year}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = window.confirm(
+                      `সতর্কতা! "${ev.eventName}" ইভেন্টের সব এন্ট্রি ডিলিট করতে চান?`
+                    );
+                    if (!ok) return;
+                    try {
+                      await deleteDoc(
+                        doc(
+                          db,
+                          'artifacts',
+                          appId,
+                          'public',
+                          'data',
+                          'sports_results',
+                          ev.id
+                        )
+                      );
+                    } catch (err) {
+                      console.error(err);
+                      alert('গ্রুপ ডিলিট করতে সমস্যা হয়েছে!');
+                    }
+                  }}
+                  title="পুরো ইভেন্ট ডিলিট করুন"
+                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition cursor-pointer print:hidden"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <label className="font-semibold text-slate-600">Sec</label>
-                <input
-                  type="text"
-                  value={certData.section}
-                  onChange={(e) =>
-                    setCertData({ ...certData, section: e.target.value })
-                  }
-                  className="w-full border rounded px-2 py-1 mt-0.5"
-                />
+
+              <div className="p-3 space-y-2 print:p-1.5 print:space-y-0 print:grid print:grid-cols-2 print:gap-x-4 print:gap-y-1">
+                {(ev.winners || []).map((w, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50/70 border border-slate-100 print:p-1 print:px-2 print:rounded-none print:border-x-0 print:border-t-0 print:bg-transparent"
+                  >
+                    <div className="min-w-0 print:flex print:items-center print:gap-2 print:flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getBadgeStyle(
+                            w.position
+                          )}`}
+                        >
+                          {w.position}
+                        </span>
+                        <p className="font-semibold text-sm text-slate-800 truncate print:text-xs">
+                          {w.name}
+                        </p>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 pl-1 print:mt-0 print:pl-0 print:text-slate-700">
+                        <span className="hidden print:inline">— </span>
+                        {w.isExStudent
+                          ? `Ex-Student${
+                              w.admissionYear
+                                ? ` (Batch: ${w.admissionYear})`
+                                : ''
+                            }`
+                          : `Class: ${w.studentClass} | Sec: ${
+                              w.section || 'A'
+                            } | Roll: ${w.rollNo || '-'}`}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() =>
+                        setCertTarget({ winner: w, eventInfo: ev })
+                      }
+                      className="flex items-center gap-1 bg-white hover:bg-[#0F294A] hover:text-white text-[#0F294A] border border-[#0F294A]/30 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 print:hidden"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      Certificate
+                    </button>
+                    {w.approved !== true && (
+                      <button
+                        onClick={async () => {
+                          const updatedWinners = ev.winners.map((item) =>
+                            item.rollNo === w.rollNo && item.name === w.name
+                              ? { ...item, approved: true }
+                              : item
+                          );
+                          await updateDoc(
+                            doc(
+                              db,
+                              'artifacts',
+                              appId,
+                              'public',
+                              'data',
+                              'sports_results',
+                              ev.id
+                            ),
+                            { winners: updatedWinners }
+                          );
+                        }}
+                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer shrink-0 print:hidden"
+                      >
+                        ✓ Approve
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = window.confirm(
+                          'আপনি কি নিশ্চিত এই ছাত্র/ছাত্রীর নামটি ডিলিট করতে চান?'
+                        );
+                        if (!ok) return;
+                        try {
+                          const updatedWinners = ev.winners.filter(
+                            (_, i) => i !== idx
+                          );
+                          await updateDoc(
+                            doc(
+                              db,
+                              'artifacts',
+                              appId,
+                              'public',
+                              'data',
+                              'sports_results',
+                              ev.id
+                            ),
+                            {
+                              winners: updatedWinners,
+                            }
+                          );
+                        } catch (err) {
+                          console.error(err);
+                          alert('ডিলিট করতে সমস্যা হয়েছে!');
+                        }
+                      }}
+                      title="ডিলিট করুন"
+                      className="p-1.5 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition cursor-pointer shrink-0 print:hidden"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-              <div>
-                <label className="font-semibold text-slate-600">Roll</label>
-                <input
-                  type="text"
-                  value={certData.rollNo}
-                  onChange={(e) =>
-                    setCertData({ ...certData, rollNo: e.target.value })
-                  }
-                  className="w-full border rounded px-2 py-1 mt-0.5"
-                />
-              </div>
             </div>
-          ) : (
-            <div>
-              <label className="font-semibold text-slate-600">
-                Batch / Admission Year
-              </label>
-              <input
-                type="text"
-                value={certData.admissionYear}
-                onChange={(e) =>
-                  setCertData({ ...certData, admissionYear: e.target.value })
-                }
-                className="w-full border rounded px-2 py-1 mt-0.5"
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="font-semibold text-slate-600">
-              ইভেন্ট / খেলার নাম
-            </label>
-            <input
-              type="text"
-              value={certData.eventName}
-              onChange={(e) =>
-                setCertData({ ...certData, eventName: e.target.value })
-              }
-              className="w-full border rounded px-2 py-1 mt-0.5"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-semibold text-slate-600">গ্রুপ</label>
-              <input
-                type="text"
-                value={certData.group}
-                onChange={(e) =>
-                  setCertData({ ...certData, group: e.target.value })
-                }
-                className="w-full border rounded px-2 py-1 mt-0.5"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-slate-600">তারিখ</label>
-              <input
-                type="text"
-                value={certData.date}
-                onChange={(e) =>
-                  setCertData({ ...certData, date: e.target.value })
-                }
-                className="w-full border rounded px-2 py-1 mt-0.5"
-              />
-            </div>
-          </div>
-
-          <div className="border-t pt-2 space-y-1.5">
-            <label className="block font-bold text-slate-700">
-              স্বাক্ষরকারীর নাম ও পদবি
-            </label>
-            <input
-              type="text"
-              value={certData.sig1Name}
-              onChange={(e) =>
-                setCertData({ ...certData, sig1Name: e.target.value })
-              }
-              placeholder="Left Name"
-              className="w-full border rounded px-2 py-1"
-            />
-            <input
-              type="text"
-              value={certData.sig1Title}
-              onChange={(e) =>
-                setCertData({ ...certData, sig1Title: e.target.value })
-              }
-              placeholder="Left Title"
-              className="w-full border rounded px-2 py-1"
-            />
-            <input
-              type="text"
-              value={certData.sig2Name}
-              onChange={(e) =>
-                setCertData({ ...certData, sig2Name: e.target.value })
-              }
-              placeholder="Middle Name"
-              className="w-full border rounded px-2 py-1 mt-1"
-            />
-            <input
-              type="text"
-              value={certData.sig2Title}
-              onChange={(e) =>
-                setCertData({ ...certData, sig2Title: e.target.value })
-              }
-              placeholder="Middle Title"
-              className="w-full border rounded px-2 py-1"
-            />
-            <input
-              type="text"
-              value={certData.sig3Name}
-              onChange={(e) =>
-                setCertData({ ...certData, sig3Name: e.target.value })
-              }
-              placeholder="Right Name"
-              className="w-full border rounded px-2 py-1 mt-1"
-            />
-            <input
-              type="text"
-              value={certData.sig3Title}
-              onChange={(e) =>
-                setCertData({ ...certData, sig3Title: e.target.value })
-              }
-              placeholder="Right Title"
-              className="w-full border rounded px-2 py-1"
-            />
-          </div>
+          ))}
         </div>
       )}
 
-      {/* A4 Landscape প্রিন্ট-রেডি গোল্ডেন সার্টিফিকেট কন্টেইনার */}
-      <div
-        id="printable-certificate"
-        className="relative w-full max-w-[1050px] min-h-[700px] h-auto bg-gradient-to-br from-[#FFF9E6] via-[#F7E7B4] to-[#EED484] text-[#0F294A] shadow-2xl mx-auto p-3 sm:p-4 print:shadow-none print:max-w-none print:w-[297mm] print:h-[210mm] print:p-4 overflow-visible shrink-0 scale-[0.82] origin-top print:scale-100"
-        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
-      >
-        <style>{`
-          @media print {
-            @page {
-              size: A4 landscape;
-              margin: 0;
-            }
-            body * {
-              visibility: hidden;
-            }
-            #printable-certificate,
-            #printable-certificate * {
-              visibility: visible;
-            }
-            #printable-certificate {
-              position: fixed;
-              left: 0;
-              top: 0;
-              width: 297mm;
-              height: 210mm;
-              margin: 0;
-              padding: 10mm;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-            }
-          }
-        `}</style>
-
-        <div className="relative w-full h-full border-[5px] border-[#0F294A] p-1.5">
-          <div className="relative w-full h-full border-[2px] border-[#9B7523] p-1">
-            <div className="relative w-full h-full border-[1.5px] border-[#8B1E24] flex flex-col justify-between items-center text-center px-5 sm:px-10 py-5 sm:py-7 overflow-hidden">
-              {/* চার কোণের ডেকোরেটিভ কর্নার */}
-              <div className="absolute top-1.5 left-1.5 w-10 h-10 border-t-[3px] border-l-[3px] border-[#0F294A]" />
-              <div className="absolute top-1.5 right-1.5 w-10 h-10 border-t-[3px] border-r-[3px] border-[#0F294A]" />
-              <div className="absolute bottom-1.5 left-1.5 w-10 h-10 border-b-[3px] border-l-[3px] border-[#0F294A]" />
-              <div className="absolute bottom-1.5 right-1.5 w-10 h-10 border-b-[3px] border-r-[3px] border-[#0F294A]" />
-
-              {/* মাঝখানের বড় ও স্পষ্ট Athletic Watermark (SVG) */}
-              <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.10]">
-                <svg
-                  viewBox="0 0 200 200"
-                  className="w-80 sm:w-[440px] text-[#0F294A]"
-                  fill="currentColor"
-                >
-                  <circle cx="122" cy="40" r="14" />
-                  <path d="M98 62c-10 4-24 14-32 24l-14-6c-4-2-9 0-11 4s0 9 4 11l20 8c3 1 7 0 9-2l12-12 10 20-26 32-24 6c-5 1-8 6-7 11 1 5 6 8 11 7l30-8c3-1 5-2 7-4l16-20 20 18-6 28c-1 5 2 10 7 11 5 1 10-2 11-7l8-34c1-4 0-8-3-10l-18-16 14-26 16 10c4 3 10 1 12-3 3-4 1-10-3-12l-24-14c-4-2-9-1-12 2l-10 16-8-18c-3-6-9-10-16-8z" />
-                </svg>
-              </div>
-
-              {/* ১. হেডার অংশ: ওপরে পুরো চওড়ায় বড় স্কুলের নাম, নিচে দুই পাশে বড় রিবন ও লোগো */}
-              <div className="relative z-10 w-full flex flex-col items-center">
-                {/* সবার ওপরে অর্ধ-গোল (Arch) আকারে বড় ও রাজকীয় স্কুলের নাম */}
-                <div className="w-full flex justify-center -mt-6 sm:-mt-8 -mb-6 sm:-mb-8 pointer-events-none">
-                  {/* সবার ওপরে সোজা, বড় ও রাজকীয় এক-লাইনের স্কুলের নাম */}
-                  <div className="w-full text-center px-2 mb-1">
-                    <h1
-                      className="text-2xl sm:text-[34px] md:text-[35px] font-extrabold tracking-[0.04em] text-[#0F294A] uppercase whitespace-nowrap leading-tight drop-shadow-sm"
-                      style={{ fontFamily: "'Cinzel', Georgia, serif" }}
-                    >
-                      SENPARA RADHARANI HIGH SCHOOL (H.S.)
-                    </h1>
-                    {/* নামের নিচে পাতলা গোল্ডেন-মেরুন লাইন, যাতে নামটা ফুটে ওঠে */}
-                    <div className="mx-auto mt-1 h-[2px] w-4/5 bg-gradient-to-r from-transparent via-[#C9A24B] to-transparent" />
-                  </div>
-                </div>
-
-                {/* নিচে ৩টি অংশ: বামে বড় Award Ribbon, মাঝে ESTD/GOVT/CERTIFICATE, ডানে বড় School Logo */}
-                <div className="w-full flex items-center justify-between gap-2 sm:gap-4 px-1 sm:px-4">
-                  {/* বাম পাশ: বড় Award Symbol / Ribbon */}
-                  <div className="w-20 sm:w-28 flex flex-col items-center shrink-0">
-                    <div className="w-16 h-16 sm:w-22 sm:h-22 rounded-full bg-gradient-to-br from-[#FFF3C4] via-[#C9A24B] to-[#8C6214] border-[3px] border-[#0F294A] flex flex-col items-center justify-center shadow-lg text-[#0F294A]">
-                      <Award className="w-7 h-7 sm:w-10 sm:h-10" />
-                      <span className="text-[8px] sm:text-[9px] font-extrabold tracking-widest leading-none mt-0.5">
-                        AWARD
-                      </span>
-                    </div>
-                    <div className="flex gap-1.5 -mt-2">
-                      <div className="w-4 h-7 sm:w-5 sm:h-9 bg-[#0F294A] [clip-path:polygon(0_0,100%_0,100%_100%,50%_75%,0_100%)]" />
-                      <div className="w-4 h-7 sm:w-5 sm:h-9 bg-[#8B1E24] [clip-path:polygon(0_0,100%_0,100%_100%,50%_75%,0_100%)]" />
-                    </div>
-                  </div>
-
-                  {/* মাঝখান: গর্জিয়াস ESTD, GOVT. SPONSORED ও CERTIFICATE OF MERIT */}
-                  <div className="flex-1 flex flex-col items-center text-center min-w-0">
-                    {/* লাইন ১: ESTD : 1970 */}
-                    <div className="flex items-center justify-center gap-2.5">
-                      <div className="h-[1.5px] w-10 sm:w-14 bg-gradient-to-r from-transparent to-[#8B1E24]" />
-                      <span className="text-xs sm:text-sm font-extrabold tracking-[0.22em] text-[#8B1E24] uppercase">
-                        ESTD : 1970
-                      </span>
-                      <div className="h-[1.5px] w-10 sm:w-14 bg-gradient-to-l from-transparent to-[#8B1E24]" />
-                    </div>
-
-                    {/* লাইন ২: গর্জিয়াস GOVT. SPONSORED ব্যাজ */}
-                    <div className="mt-1.5">
-                      <span className="inline-block px-6 py-0.5 rounded-full bg-gradient-to-r from-[#0F294A] via-[#1B4275] to-[#0F294A] border-[1.5px] border-[#C9A24B] text-[#FDE68A] text-[10px] sm:text-xs font-bold tracking-[0.22em] shadow uppercase">
-                        GOVT. SPONSORED
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] sm:text-sm text-[#0F294A] font-semibold tracking-wide mt-1">
-                      P.O. – Senpara, Karimpur, Dist. – Nadia, West Bengal
-                    </p>
-
-                    {/* ডেকোরেটিভ ডিভাইডার */}
-                    <div className="flex items-center gap-3 my-2 w-64 sm:w-80">
-                      <div className="h-[1.5px] flex-1 bg-[#8B1E24]/60" />
-                      <div className="w-2.5 h-2.5 rotate-45 bg-[#C9A24B] border border-[#0F294A]" />
-                      <div className="h-[1.5px] flex-1 bg-[#8B1E24]/60" />
-                    </div>
-
-                    {/* উজ্জ্বল মেরুন ও গোল্ডেন ছোঁয়ায় CERTIFICATE OF MERIT */}
-                    <h2
-                      className="text-2xl sm:text-[34pxl md:text-[38px] font-extrabold tracking-[0.06em] text-[#8B1E24] uppercase whitespace-nowrap drop-shadow-sm"
-                      style={{ fontFamily: "'Cinzel', Georgia, serif" }}
-                    >
-                      CERTIFICATE OF MERIT
-                    </h2>
-
-                    <div className="mt-1.5 bg-gradient-to-r from-[#0F294A] via-[#183C6B] to-[#0F294A] text-[#FDE68A] border-[1.5px] border-[#C9A24B] px-7 py-1 rounded-sm text-xs sm:text-sm tracking-[0.18em] uppercase font-bold shadow">
-                      Annual Sports Meet – {certData.year}
-                    </div>
-                  </div>
-
-                  {/* ডান পাশ: বড় স্কুলের লোগো */}
-                  <div className="w-20 sm:w-28 flex justify-center shrink-0">
-                    <img
-                      src={schoolLogo}
-                      alt="School Logo"
-                      className="w-16 h-16 sm:w-24 sm:h-24 object-contain rounded-full border-[3px] border-[#0F294A] bg-white p-0.5 shadow-lg"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* ২. মূল লেখা */}
-              <div className="relative z-10 my-2 max-w-3xl w-full space-y-2 text-[#0F294A]">
-                <p className="text-sm sm:text-lg italic font-medium text-[#0F294A]">
-                  This is to certify that
-                </p>
-
-                <div className="border-b-2 border-[#0F294A] pb-1 px-6 inline-block min-w-[260px] sm:min-w-[420px]">
-                  <p className="text-2xl sm:text-4xl font-bold text-[#0F294A] tracking-wide">
-                    {certData.name}
-                  </p>
-                </div>
-
-                <p className="text-xs sm:text-base font-semibold text-[#0F294A]/90">
-                  {certData.isExStudent
-                    ? `(Ex-Student${
-                        certData.admissionYear
-                          ? ` | Batch: ${certData.admissionYear}`
-                          : ''
-                      })`
-                    : `(Class: ${certData.studentClass || '-'} | Section: ${
-                        certData.section || 'A'
-                      } | Roll No: ${certData.rollNo || '-'})`}
-                </p>
-
-                <p className="text-sm sm:text-xl leading-relaxed pt-1">
-                  has successfully secured{' '}
-                  <span className="font-bold text-[#8B1E24] px-2.5 py-0.5 border border-[#8B1E24]/50 bg-white/60 rounded shadow-sm">
-                    {certData.position}
-                  </span>{' '}
-                  in{' '}
-                  <span className="font-bold text-[#0F294A]">
-                    &ldquo;{certData.eventName}&rdquo;
-                  </span>
-                  {certData.group ? ` — ${certData.group}` : ''}
-                  {formattedDate ? ` held on ${formattedDate}.` : '.'}
-                </p>
-
-                <p className="text-sm sm:text-lg italic font-semibold text-[#0F294A] pt-1 tracking-wide">
-                  We wish him / her every success in future life.
-                </p>
-              </div>
-
-              {/* ৩. ফুটার অংশ: ৩টি স্বাক্ষরের দাগ একদম সমান এক লাইনে */}
-              <div className="relative z-10 w-full grid grid-cols-3 items-start gap-4 pt-2">
-                {/* বাম পাশ */}
-                <div className="flex flex-col items-center">
-                  <div className="h-14 flex items-end justify-center mb-1">
-                    {signatures?.sig1Url && (
-                      <img
-                        src={signatures.sig1Url}
-                        alt={certData.sig1Title}
-                        className="max-h-full max-w-[140px] object-contain"
-                        style={{
-                          mixBlendMode: 'multiply',
-                          filter:
-                            'grayscale(100%) contrast(220%) brightness(140%)',
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div className="w-40 sm:w-56 border-t-[1.5px] border-[#0F294A] pt-1.5 text-center">
-                    <p
-                      className="text-sm sm:text-base font-bold text-[#0F294A] leading-snug"
-                      style={{
-                        fontFamily: "'Playfair Display', Georgia, serif",
-                      }}
-                    >
-                      {certData.sig1Name}
-                    </p>
-                    <p className="text-xs sm:text-[13px] italic font-medium text-[#0F294A]/90 leading-tight">
-                      {certData.sig1Title}
-                    </p>
-                  </div>
-                </div>
-
-                {/* মাঝখান */}
-                <div className="flex flex-col items-center">
-                  <div className="h-14 flex items-end justify-center mb-1">
-                    {signatures?.sig2Url ? (
-                      <img
-                        src={signatures.sig2Url}
-                        alt={certData.sig2Title}
-                        className="max-h-full max-w-[140px] object-contain"
-                        style={{
-                          mixBlendMode: 'multiply',
-                          filter:
-                            'grayscale(100%) contrast(220%) brightness(140%)',
-                        }}
-                      />
-                    ) : null}
-                  </div>
-
-                  <div className="w-40 sm:w-56 border-t-[1.5px] border-[#0F294A] pt-1.5 text-center">
-                    <p
-                      className="text-sm sm:text-base font-bold text-[#0F294A] leading-snug"
-                      style={{
-                        fontFamily: "'Playfair Display', Georgia, serif",
-                      }}
-                    >
-                      {certData.sig2Name}
-                    </p>
-                    <p className="text-xs sm:text-[13px] italic font-medium text-[#0F294A]/90 leading-tight">
-                      {certData.sig2Title}
-                    </p>
-                  </div>
-                </div>
-
-                {/* ডান পাশ */}
-                <div className="flex flex-col items-center">
-                  <div className="h-14 flex items-end justify-center mb-1">
-                    {signatures?.sig3Url && (
-                      <img
-                        src={signatures.sig3Url}
-                        alt={certData.sig3Title}
-                        className="max-h-full max-w-[140px] object-contain"
-                        style={{
-                          mixBlendMode: 'multiply',
-                          filter:
-                            'grayscale(100%) contrast(220%) brightness(140%)',
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div className="w-40 sm:w-56 border-t-[1.5px] border-[#0F294A] pt-1.5 text-center">
-                    <p
-                      className="text-sm sm:text-base font-bold text-[#0F294A] leading-snug"
-                      style={{
-                        fontFamily: "'Playfair Display', Georgia, serif",
-                      }}
-                    >
-                      {certData.sig3Name}
-                    </p>
-                    <p className="text-xs sm:text-[13px] italic font-medium text-[#0F294A]/90 leading-tight">
-                      {certData.sig3Title}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* সার্টিফিকেট প্রিভিউ মডাল */}
+      {certTarget && (
+        <SportsCertificate
+          winner={certTarget.winner}
+          eventInfo={certTarget.eventInfo}
+          signatures={signatures}
+          schoolLogo={schoolLogo}
+          onClose={() => setCertTarget(null)}
+        />
+      )}
     </div>
   );
 }
