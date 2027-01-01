@@ -198,6 +198,23 @@ const [submittedEvents, setSubmittedEvents] = useState([]);
         admissionYear: String(scannedParticipant.admissionYear || ''),
         isSpotEntry: false,
       };
+      // চেক: এই পজিশনটি আগেই অন্য কোনো ছাত্রকে দেওয়া হয়েছে কি না
+      const existingPosWinner = Array.isArray(existingResult?.winners)
+        ? existingResult.winners.find(
+            (w) =>
+              String(w.position || '').startsWith(scanPosition.charAt(0)) &&
+              String(w.bibNo || '').trim() !== newWinner.bibNo
+          )
+        : null;
+
+      if (existingPosWinner) {
+        setStatusMsg({
+          type: 'error',
+          text: `এই পজিশন (${scanPosition}) আগেই ${existingPosWinner.studentName || existingPosWinner.name || ''} (Bib #${existingPosWinner.bibNo})-কে দেওয়া হয়েছে!`,
+        });
+        setSaving(false);
+        return;
+      }
 
       // আগের রেজাল্টে অন্য কেউ অন্য পজিশনে থাকলে সেগুলো অক্ষত রেখে শুধু এই পজিশনটি আপডেট করা
       const prevWinners = Array.isArray(existingResult?.winners)
