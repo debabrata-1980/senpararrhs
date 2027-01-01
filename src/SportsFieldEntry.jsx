@@ -397,6 +397,20 @@ export default function SportsFieldEntry({
     }
     return ['A', 'B'];
   };
+  // গ্রুপ অনুযায়ী Spot Entry-র ডিফল্ট ক্লাস ঠিক করা
+  const getDefaultClassForGroup = (grp) => {
+    const g = String(grp || '').toLowerCase();
+    if (g.includes('under-12') || g.includes('(v)')) return 'V';
+    if (g.includes('under-14') || g.includes('vi-vii')) return 'VI';
+    if (g.includes('under-17') || g.includes('viii-x(new)')) return 'VIII';
+    if (
+      g.includes('under-19') ||
+      g.includes('x(old)-xii') ||
+      g.includes('x-xii')
+    )
+      return 'X';
+    return 'V';
+  };
 
   // ১. সেটিংস লাইভ লোড (sports_settings/config)
   useEffect(() => {
@@ -793,10 +807,19 @@ export default function SportsFieldEntry({
 
   const openSpotModal = () => {
     setSpotPos(!winners['1st'] ? '1st' : !winners['2nd'] ? '2nd' : '3rd');
+    const defaultCls = getDefaultClassForGroup(group);
+    const defaultSec =
+      defaultCls === 'X' &&
+      String(group || '')
+        .toLowerCase()
+        .includes('old')
+        ? 'OLD A'
+        : getSectionsForClass(defaultCls)[0] || 'A';
+
     setSpotData({
       isExStudent: isExGroupSelected,
-      studentClass: 'V',
-      section: 'A',
+      studentClass: defaultCls,
+      section: defaultSec,
       rollNo: '',
       bibNo: '',
       admissionYear: '',
@@ -976,6 +999,54 @@ export default function SportsFieldEntry({
         text: `ভুল গ্রুপ! ক্লাস ${spotData.studentClass}-এর ছাত্রকে "${group}" গ্রুপে এন্ট্রি করা যাবে না!`,
       });
       return;
+    }
+    // Sports Registration অনুযায়ী Boys / Girls গ্রুপ ক্রস-চেক (শুধু Spot Entry-র জন্য)
+    if (!spotData.isExStudent && spotData.name.trim()) {
+      const targetName = spotData.name.trim().toLowerCase();
+      const targetCls = String(spotData.studentClass || '')
+        .trim()
+        .toLowerCase();
+      const targetRoll = String(spotData.rollNo || '').trim();
+      const grpLower = String(group || '').toLowerCase();
+      const isBoysGrp = grpLower.includes('boys');
+      const isGirlsGrp = grpLower.includes('girls');
+
+      const regMatch = registrations.find((r) => {
+        const rName = String(r.name || r.studentName || '')
+          .trim()
+          .toLowerCase();
+        const rCls = String(r.studentClass || r.class || '')
+          .trim()
+          .toLowerCase();
+        const rRoll = String(r.rollNo || r.roll || '').trim();
+        return (
+          (targetRoll && rCls === targetCls && rRoll === targetRoll) ||
+          (rName && rName === targetName)
+        );
+      });
+
+      if (regMatch) {
+        const rGen = String(
+          regMatch.gender || regMatch.sex || ''
+        ).toLowerCase();
+        const rGrp = String(regMatch.group || '').toLowerCase();
+        const regIsBoy =
+          rGen.startsWith('m') || rGen.includes('boy') || rGrp.includes('boys');
+        const regIsGirl =
+          rGen.startsWith('f') ||
+          rGen.includes('girl') ||
+          rGrp.includes('girls');
+
+        if ((isBoysGrp && regIsGirl) || (isGirlsGrp && regIsBoy)) {
+          setStatusMsg({
+            type: 'error',
+            text: `ভুল গ্রুপ! "${spotData.name}" আগেই ${
+              regIsBoy ? 'Boys' : 'Girls'
+            } হিসেবে রেজিস্টার্ড আছে।`,
+          });
+          return;
+        }
+      }
     }
 
     setWinners((prev) => ({ ...prev, [spotPos]: spotObj }));
@@ -1938,13 +2009,13 @@ export default function SportsFieldEntry({
                     }
                     className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
                   >
-                    {['V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].map(
-                      (c) => (
+                    {['V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+                      .filter((c) => isClassAllowedInGroup(c, group))
+                      .map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
-                      )
-                    )}
+                      ))}
                   </select>
                 </div>
                 <div>
