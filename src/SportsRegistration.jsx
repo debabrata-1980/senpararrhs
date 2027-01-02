@@ -1451,6 +1451,7 @@ export default function SportsRegistration({
               onChange={(e) => setBibNo(e.target.value)}
               disabled={!selectedStudent || !selectedGender || !selectedGroup}
              className="w-full px-3 py-2 border rounded-xl text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed outline-none"
+              />
           </div>
         </div>
         {/* ইভেন্ট চেকবক্স (গ্রুপ-ওয়াইজ + অটো-লক) */}
