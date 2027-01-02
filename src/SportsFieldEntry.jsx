@@ -56,7 +56,6 @@ const DEFAULT_EVENTS = [
   'High Jump',
   'Shot Put',
   'Musical Chair',
-  'Slow Cycling',
 ];
 
 export default function SportsFieldEntry({
@@ -87,8 +86,15 @@ export default function SportsFieldEntry({
 
   const [year, setYear] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('year');
-    return p || urlYear || '2026';
+    return p || urlYear || String(new Date().getFullYear());
   });
+  // ওপরের Session (urlYear) বদলালে নিচের সাল (Year) অটো-সিঙ্ক করা
+  useEffect(() => {
+    if (urlYear && urlYear !== 'Any Year') {
+      setYear(String(urlYear));
+    }
+  }, [urlYear]);
+
   const [submittedEvents, setSubmittedEvents] = useState([]);
 
   const [eventName, setEventName] = useState('');
