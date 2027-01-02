@@ -646,6 +646,7 @@ export default function App() {
             setIsPublicFieldEntry(false);
           }}
           isTeacherMode={true}
+           urlYear={session}
         />
       </div>
     );
@@ -720,6 +721,12 @@ export default function App() {
               : activeSession
           }
           isTeacherMode={true}
+          urlYear={
+  activeSession === 'All Sessions'
+    ? schoolInfo.session
+    : activeSession
+}
+
           onBack={() => {
             window.location.href = window.location.origin;
           }}
@@ -2233,6 +2240,11 @@ div[style*="z-index: 2147483647"],
               students={students}
               exStudents={[]}
               onBack={() => setActiveTab('sports')}
+              urlYear={
+      activeSession === 'All Sessions'
+        ? schoolInfo.session
+        : activeSession
+    }
             />
           )}
           {activeTab === 'vouchers' && <AccountsHub db={db} appId={appId} />}
