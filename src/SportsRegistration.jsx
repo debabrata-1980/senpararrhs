@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 
-
 const DEFAULT_GROUPS = [
   'Under-12 Boys (V)',
   'Under-12 Girls (V)',
@@ -153,7 +152,7 @@ export default function SportsRegistration({
   const [groupEventsMap, setGroupEventsMap] = useState({});
   const [sportsResults, setSportsResults] = useState([]);
   const [groupBibStarts, setGroupBibStarts] = useState({});
-    const [printMode, setPrintMode] = useState('callsheet'); // 'callsheet' | 'bib'
+  const [printMode, setPrintMode] = useState('callsheet'); // 'callsheet' | 'bib'
 
   // গ্রুপ সিলেক্ট করলেই অটোমেটিক পরের বিব নম্বর (bibNo) বসানো
   useEffect(() => {
@@ -851,14 +850,18 @@ export default function SportsRegistration({
         const bibVal = String(item.bibNo || '-');
         const bibSize = bibVal.length >= 3 ? '230px' : '320px';
 
-       const qrUrl = `${origin}/?bib=${encodeURIComponent(bibVal)}&year=${encodeURIComponent(year)}`;
+        const qrUrl = `${origin}/?bib=${encodeURIComponent(
+          bibVal
+        )}&year=${encodeURIComponent(year)}`;
 
-
-        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrUrl)}`;
+        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+          qrUrl
+        )}`;
         const eventList = Array.isArray(item.events)
           ? item.events.join(', ')
           : item.event || '-';
-        const pageBreak = (idx + 1) % 2 === 0 ? 'page-break-after: always;' : '';
+        const pageBreak =
+          (idx + 1) % 2 === 0 ? 'page-break-after: always;' : '';
 
         return `
           <div class="card" style="${pageBreak}">
@@ -881,7 +884,9 @@ export default function SportsRegistration({
             <div class="footer">
               <div class="row">
                 <span class="name">${item.studentName || ''}</span>
-                <span class="meta">Class: ${item.studentClass || '-'}${item.section ? ` (${item.section})` : ''} | Roll: ${item.roll || '-'}</span>
+                <span class="meta">Class: ${item.studentClass || '-'}${
+          item.section ? ` (${item.section})` : ''
+        } | Roll: ${item.roll || '-'}</span>
               </div>
               <div class="row2">
                 <span><strong>Group:</strong> ${item.group || '-'}</span>
@@ -1006,7 +1011,6 @@ export default function SportsRegistration({
     printWin.document.close();
   };
 
-  
   // এন্ট্রি সার্চ করে Edit করার রেজাল্ট লিস্ট
   const editSearchResults = useMemo(() => {
     const q = editSearchQuery.toLowerCase().trim();
@@ -1280,7 +1284,19 @@ export default function SportsRegistration({
                 type="text"
                 placeholder="Search student..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchTerm(val); // আপনার ফাইলে যে set... নামটি আছে সেটিই রাখবেন
+
+                  // সার্চ বক্স খালি করলে বা বদলালে আগের সিলেক্ট করা ছাত্র ও নিচের সব ফিল্ড রিসেট হবে
+                  if (!val.trim()) {
+                    setSelectedStudent(null); // বা '' (আপনার স্টেটে যা দেওয়া আছে)
+                    setSelectedGender('');
+                    setSelectedGroup('');
+                    setBibNo('');
+                    setSelectedEvents([]); // ইভেন্ট সিলেক্ট করা থাকলে সেটিও ক্লিয়ার হবে
+                  }
+                }}
                 disabled={
                   studentType === 'current'
                     ? !selectedClass || !selectedSection
@@ -1428,7 +1444,7 @@ export default function SportsRegistration({
             <select
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
-              disabled={!selectedStudent || !selectedGender}
+              disabled={true}
               className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
             >
               <option value="">-- গ্রুপ নির্বাচন করুন --</option>
@@ -1450,8 +1466,8 @@ export default function SportsRegistration({
               readOnly
               onChange={(e) => setBibNo(e.target.value)}
               disabled={!selectedStudent || !selectedGender || !selectedGroup}
-             className="w-full px-3 py-2 border rounded-xl text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed outline-none"
-              />
+              className="w-full px-3 py-2 border rounded-xl text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed outline-none"
+            />
           </div>
         </div>
         {/* ইভেন্ট চেকবক্স (গ্রুপ-ওয়াইজ + অটো-লক) */}
@@ -1556,239 +1572,237 @@ export default function SportsRegistration({
             <button
               type="button"
               onClick={() => {
-  setPrintMode('callsheet');
-  setTimeout(() => window.print(), 100);
-}}
-
+                setPrintMode('callsheet');
+                setTimeout(() => window.print(), 100);
+              }}
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0F294A] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               Print Call-Sheet
             </button>
             <button
-  type="button"
-  onClick={handlePrintBibCards}
-
-  className="flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
->
-  <Printer className="w-4 h-4" />
-  Print Bib Cards (QR)
-</button>
-
+              type="button"
+              onClick={handlePrintBibCards}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Print Bib Cards (QR)
+            </button>
           </div>
         </div>
 
         {/* প্রিন্ট হেডার */}
         <div className={printMode === 'bib' ? 'hidden print:hidden' : ''}>
+          <div className="hidden print:block text-center mb-4 border-b pb-2">
+            <h1 className="text-lg font-bold text-black">
+              SENPARA RADHARANI HIGH SCHOOL (H.S.)
+            </h1>
+            <p className="text-sm font-semibold">
+              Annual Sports {year} — Field Call-Sheet
+            </p>
+            <p className="text-xs mt-1">
+              Group:{' '}
+              <strong>
+                {filterGroup === 'ALL' ? 'All Groups' : filterGroup}
+              </strong>{' '}
+              | Event:{' '}
+              <strong>
+                {filterEvent === 'ALL' ? 'All Events' : filterEvent}
+              </strong>
+            </p>
+          </div>
 
-        <div className="hidden print:block text-center mb-4 border-b pb-2">
-          <h1 className="text-lg font-bold text-black">
-            SENPARA RADHARANI HIGH SCHOOL (H.S.)
-          </h1>
-          <p className="text-sm font-semibold">
-            Annual Sports {year} — Field Call-Sheet
-          </p>
-          <p className="text-xs mt-1">
-            Group:{' '}
-            <strong>
-              {filterGroup === 'ALL' ? 'All Groups' : filterGroup}
-            </strong>{' '}
-            | Event:{' '}
-            <strong>
-              {filterEvent === 'ALL' ? 'All Events' : filterEvent}
-            </strong>
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr className="bg-slate-100 print:bg-slate-200 text-slate-700 text-left">
-                <th className="border border-slate-300 px-2 py-2 text-center w-10">
-                  Sl
-                </th>
-                <th className="border border-slate-300 px-2 py-2 w-16 text-center">
-                  Bib No.
-                </th>
-                <th className="border border-slate-300 px-2 py-2">
-                  ছাত্র/ছাত্রীর নাম
-                </th>
-                <th className="border border-slate-300 px-2 py-2">
-                  Class / Sec / Roll
-                </th>
-                {filterGroup === 'ALL' && (
-                  <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
-                )}
-
-                <th className="border border-slate-300 px-2 py-2">
-                  {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
-                </th>
-
-                <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
-                  Position / Mark
-                </th>
-                {!isTeacherMode && (
-                  <th className="print:hidden border border-slate-300 px-2 py-2 w-24 text-center">
-                    Action
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-slate-100 print:bg-slate-200 text-slate-700 text-left">
+                  <th className="border border-slate-300 px-2 py-2 text-center w-10">
+                    Sl
                   </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {displayList.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={!isTeacherMode ? 7 : 6}
-                    className="border border-slate-300 px-4 py-6 text-center text-slate-400"
-                  >
-                    কোনো অংশগ্রহণকারী পাওয়া যায়নি।
-                  </td>
+                  <th className="border border-slate-300 px-2 py-2 w-16 text-center">
+                    Bib No.
+                  </th>
+                  <th className="border border-slate-300 px-2 py-2">
+                    ছাত্র/ছাত্রীর নাম
+                  </th>
+                  <th className="border border-slate-300 px-2 py-2">
+                    Class / Sec / Roll
+                  </th>
+                  {filterGroup === 'ALL' && (
+                    <th className="border border-slate-300 px-2 py-2">গ্রুপ</th>
+                  )}
+
+                  <th className="border border-slate-300 px-2 py-2">
+                    {filterEvent === 'ALL' ? 'ইভেন্টসমূহ' : 'নির্বাচিত ইভেন্ট'}
+                  </th>
+
+                  <th className="hidden print:table-cell border border-slate-300 px-2 py-2 w-24 text-center">
+                    Position / Mark
+                  </th>
+                  {!isTeacherMode && (
+                    <th className="print:hidden border border-slate-300 px-2 py-2 w-24 text-center">
+                      Action
+                    </th>
+                  )}
                 </tr>
-              ) : (
-                displayList.map((item, index) => (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    <td className="border border-slate-300 px-2 py-2 text-center">
-                      {index + 1}
+              </thead>
+              <tbody>
+                {displayList.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={!isTeacherMode ? 7 : 6}
+                      className="border border-slate-300 px-4 py-6 text-center text-slate-400"
+                    >
+                      কোনো অংশগ্রহণকারী পাওয়া যায়নি।
                     </td>
-                    <td className="border border-slate-300 px-2 py-2 text-center font-semibold">
-                      {item.bibNo || '-'}
-                    </td>
-                    <td className="border border-slate-300 px-2 py-2 font-medium">
-                      {item.studentName}
-                      {item.studentType === 'ex' && (
-                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 print:border print:border-slate-400">
-                          Ex
-                        </span>
-                      )}
-                    </td>
-                    <td className="border border-slate-300 px-2 py-2">
-                      {item.studentClass}
-                      {item.section ? ` - ${item.section}` : ''}
-                      {item.roll ? ` (Roll: ${item.roll})` : ''}
-                    </td>
-                    {filterGroup === 'ALL' && (
-                      <td className="border border-slate-300 px-2 py-2">
-                        {item.group}
-                      </td>
-                    )}
-
-                    <td className="border border-slate-300 px-2 py-2 font-medium">
-                      {filterEvent === 'ALL'
-                        ? Array.isArray(item.events)
-                          ? item.events.join(', ')
-                          : ''
-                        : filterEvent}
-                    </td>
-
-                    <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
-                    {!isTeacherMode && (
-                      <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => loadRegistrationIntoForm(item)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
-                            title="Edit Entry"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteReg(item)}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
-                            title="Delete Entry"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    )}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  displayList.map((item, index) => (
+                    <tr key={item.id} className="hover:bg-slate-50">
+                      <td className="border border-slate-300 px-2 py-2 text-center">
+                        {index + 1}
+                      </td>
+                      <td className="border border-slate-300 px-2 py-2 text-center font-semibold">
+                        {item.bibNo || '-'}
+                      </td>
+                      <td className="border border-slate-300 px-2 py-2 font-medium">
+                        {item.studentName}
+                        {item.studentType === 'ex' && (
+                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 print:border print:border-slate-400">
+                            Ex
+                          </span>
+                        )}
+                      </td>
+                      <td className="border border-slate-300 px-2 py-2">
+                        {item.studentClass}
+                        {item.section ? ` - ${item.section}` : ''}
+                        {item.roll ? ` (Roll: ${item.roll})` : ''}
+                      </td>
+                      {filterGroup === 'ALL' && (
+                        <td className="border border-slate-300 px-2 py-2">
+                          {item.group}
+                        </td>
+                      )}
+
+                      <td className="border border-slate-300 px-2 py-2 font-medium">
+                        {filterEvent === 'ALL'
+                          ? Array.isArray(item.events)
+                            ? item.events.join(', ')
+                            : ''
+                          : filterEvent}
+                      </td>
+
+                      <td className="hidden print:table-cell border border-slate-300 px-2 py-4"></td>
+                      {!isTeacherMode && (
+                        <td className="print:hidden border border-slate-300 px-2 py-2 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => loadRegistrationIntoForm(item)}
+                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                              title="Edit Entry"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReg(item)}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                              title="Delete Entry"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
 
-     
- {/* বিব কার্ড প্রিন্ট লেআউট (বড় বিব নম্বর + QR কোড + পূর্ণ তথ্য) */}
-{printMode === 'bib' && (
-  <div className="w-full">
-    <div className="flex flex-col gap-4">
-      {displayList.map((item) => {
-        const bibVal = item.bibNo || '';
-        const qrUrl = `${window.location.origin}/?bib=${encodeURIComponent(bibVal)}`;
-        const eventList = Array.isArray(item.events)
-          ? item.events.join(', ')
-          : item.event || '';
+      {/* বিব কার্ড প্রিন্ট লেআউট (বড় বিব নম্বর + QR কোড + পূর্ণ তথ্য) */}
+      {printMode === 'bib' && (
+        <div className="w-full">
+          <div className="flex flex-col gap-4">
+            {displayList.map((item) => {
+              const bibVal = item.bibNo || '';
+              const qrUrl = `${
+                window.location.origin
+              }/?bib=${encodeURIComponent(bibVal)}`;
+              const eventList = Array.isArray(item.events)
+                ? item.events.join(', ')
+                : item.event || '';
 
-        return (
-          <div
-            key={item.id}
-            style={{
-              pageBreakInside: 'avoid',
-              breakInside: 'avoid',
-              pageBreakAfter: (idx + 1) % 2 === 0 ? 'always' : 'auto',
-              breakAfter: (idx + 1) % 2 === 0 ? 'page' : 'auto',
-            }}
-            className="w-full h-[127mm] border-[3px] border-slate-900 rounded-2xl p-6 bg-white flex flex-col justify-between box-border"
-          >
-            {/* স্কুলের নাম */}
-            <div className="text-center border-b-2 border-slate-400 pb-2">
-              <div className="text-xl font-black uppercase tracking-wide text-slate-900">
-                Senpara Radharani High School (H.S.)
-              </div>
-              <div className="text-sm font-bold text-slate-600">
-                Annual Sports {year} • Participant Bib Card
-              </div>
-            </div>
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    pageBreakInside: 'avoid',
+                    breakInside: 'avoid',
+                    pageBreakAfter: (idx + 1) % 2 === 0 ? 'always' : 'auto',
+                    breakAfter: (idx + 1) % 2 === 0 ? 'page' : 'auto',
+                  }}
+                  className="w-full h-[127mm] border-[3px] border-slate-900 rounded-2xl p-6 bg-white flex flex-col justify-between box-border"
+                >
+                  {/* স্কুলের নাম */}
+                  <div className="text-center border-b-2 border-slate-400 pb-2">
+                    <div className="text-xl font-black uppercase tracking-wide text-slate-900">
+                      Senpara Radharani High School (H.S.)
+                    </div>
+                    <div className="text-sm font-bold text-slate-600">
+                      Annual Sports {year} • Participant Bib Card
+                    </div>
+                  </div>
 
-            {/* মাঝখানের বিশাল বিব নম্বর + QR কোড */}
-            <div className="flex items-center justify-between gap-6 my-auto">
-              <div className="flex-1 text-center">
-                <div className="text-base font-extrabold uppercase tracking-widest text-slate-500">
-                  Bib No.
+                  {/* মাঝখানের বিশাল বিব নম্বর + QR কোড */}
+                  <div className="flex items-center justify-between gap-6 my-auto">
+                    <div className="flex-1 text-center">
+                      <div className="text-base font-extrabold uppercase tracking-widest text-slate-500">
+                        Bib No.
+                      </div>
+                      <div className="text-[130px] font-black text-slate-900 leading-none tracking-tight">
+                        {bibVal || '-'}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-center border-2 border-slate-300 rounded-xl p-2 bg-white shrink-0">
+                      <QRCodeCanvas value={qrUrl} size={115} level="M" />
+                      <span className="text-[10px] font-bold text-slate-700 mt-1">
+                        Scan for Entry
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ছাত্রের তথ্য: নাম, ক্লাস, সেকশন, রোল, গ্রুপ ও ইভেন্ট */}
+                  <div className="border-t-2 border-slate-400 pt-3 text-sm space-y-1 text-slate-900">
+                    <div className="flex justify-between items-baseline">
+                      <span className="font-black text-xl uppercase truncate">
+                        {item.studentName}
+                      </span>
+                      <span className="font-bold text-base shrink-0 ml-2">
+                        Class: {item.studentClass || '-'}
+                        {item.section ? ` (${item.section})` : ''} | Roll:{' '}
+                        {item.roll || '-'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold">
+                      <span>
+                        <strong>Group:</strong> {item.group || '-'}
+                      </span>
+                      <span>
+                        <strong>Events:</strong> {eventList || '-'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[130px] font-black text-slate-900 leading-none tracking-tight">
-                  {bibVal || '-'}
-                </div>
-              </div>
-              <div className="flex flex-col items-center border-2 border-slate-300 rounded-xl p-2 bg-white shrink-0">
-                <QRCodeCanvas value={qrUrl} size={115} level="M" />
-                <span className="text-[10px] font-bold text-slate-700 mt-1">
-                  Scan for Entry
-                </span>
-              </div>
-            </div>
-
-            {/* ছাত্রের তথ্য: নাম, ক্লাস, সেকশন, রোল, গ্রুপ ও ইভেন্ট */}
-            <div className="border-t-2 border-slate-400 pt-3 text-sm space-y-1 text-slate-900">
-              <div className="flex justify-between items-baseline">
-                <span className="font-black text-xl uppercase truncate">
-                  {item.studentName}
-                </span>
-                <span className="font-bold text-base shrink-0 ml-2">
-                  Class: {item.studentClass || '-'}
-                  {item.section ? ` (${item.section})` : ''} | Roll: {item.roll || '-'}
-                </span>
-              </div>
-              <div className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold">
-                <span>
-                  <strong>Group:</strong> {item.group || '-'}
-                </span>
-                <span>
-                  <strong>Events:</strong> {eventList || '-'}
-                </span>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        );
-      })}
-    </div>
-  </div>
-)}
+        </div>
+      )}
 
       {/* সিঙ্গেল সার্চ করে Edit করার Modal */}
       {showEditSearchModal && (
