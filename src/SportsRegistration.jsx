@@ -1447,10 +1447,10 @@ export default function SportsRegistration({
               type="text"
               placeholder="যেমন: 101"
               value={bibNo}
+              readOnly
               onChange={(e) => setBibNo(e.target.value)}
               disabled={!selectedStudent || !selectedGender || !selectedGroup}
-              className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-orange-500 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
-            />
+             className="w-full px-3 py-2 border rounded-xl text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed outline-none"
           </div>
         </div>
         {/* ইভেন্ট চেকবক্স (গ্রুপ-ওয়াইজ + অটো-লক) */}
